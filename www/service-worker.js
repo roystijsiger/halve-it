@@ -1,4 +1,4 @@
-const CACHE_NAME = 'halfit-pwa-v2';
+const CACHE_NAME = 'halfit-pwa-v3';
 const APP_SHELL = [
     './',
     'index.html',
@@ -11,6 +11,7 @@ const APP_SHELL = [
     'js/statistics.js',
     'js/game.js',
     'js/dart-keyboard.js',
+    'js/dartboard.js',
     'js/checkout-engine.js',
     'js/checkout.js',
     'js/x01.js',

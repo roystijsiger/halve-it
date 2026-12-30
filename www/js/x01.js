@@ -46,6 +46,7 @@ class X01Game {
         document.getElementById('x01Sets').addEventListener('change', () => this.updateFormatSummary());
         document.getElementById('x01ManualMode').addEventListener('click', () => this.setInputMode('manual'));
         document.getElementById('x01KeyboardMode').addEventListener('click', () => this.setInputMode('keyboard'));
+        document.getElementById('x01DartboardMode').addEventListener('click', () => this.setInputMode('dartboard'));
         document.getElementById('x01Submit').addEventListener('click', () => this.submitVisit());
         document.getElementById('x01Clear').addEventListener('click', () => this.clearLast());
         document.getElementById('x01ManualFinishYes').addEventListener('click', () => this.confirmManualFinish(true));
@@ -55,6 +56,13 @@ class X01Game {
 
         this.buildManualKeys();
         this.buildDartKeys();
+        this.dartboard = new Dartboard(
+            document.getElementById('x01DartboardWrap'),
+            dart => this.selectDart(dart)
+        );
+        document.getElementById('x01DartboardMiss').addEventListener('click', () => {
+            this.selectDart({ label: 'Miss', points: 0, isDouble: false });
+        });
         document.querySelectorAll('.x01-slot').forEach(slot => {
             slot.addEventListener('click', () => this.selectSlot(Number(slot.dataset.index)));
         });
@@ -287,7 +295,7 @@ class X01Game {
         return this.finished || this.legFinished;
     }
 
-    // Wist de huidige beurt (numpad én dartkeyboard) en sluit een open finish-bevestiging.
+    // Wist de huidige beurt en sluit een open finish-bevestiging.
     resetVisitInput() {
         this.manualScore = '';
         this.pendingManualScore = null;
@@ -296,35 +304,41 @@ class X01Game {
         document.getElementById('x01ManualFinishConfirm').hidden = true;
         document.getElementById('x01ManualMode').disabled = false;
         document.getElementById('x01KeyboardMode').disabled = false;
+        document.getElementById('x01DartboardMode').disabled = false;
+        if (this.dartboard) this.dartboard.cancel();
     }
 
     setInputMode(mode) {
-        if (mode !== 'manual' && mode !== 'keyboard') {
+        if (mode !== 'manual' && mode !== 'keyboard' && mode !== 'dartboard') {
             throw new RangeError('Onbekende X01-invoermethode.');
         }
         if (this.pendingManualScore !== null || this.isLocked) return;
 
         // Al ingevoerde darts gaan als totaal mee naar "Score typen".
-        if (mode === 'manual' && this.inputMode === 'keyboard') {
+        if (mode === 'manual' && this.inputMode !== 'manual') {
             const total = this.keyboardTotal();
             this.manualScore = total > 0 ? String(total) : '';
         }
-        if (mode === 'keyboard') {
+        if (mode !== 'manual' && this.inputMode === 'manual') {
             this.keyboardDarts = [null, null, null];
             this.activeDartIndex = 0;
         }
 
         this.inputMode = mode;
+        if (this.dartboard) this.dartboard.cancel();
         const isManual = mode === 'manual';
         const manualButton = document.getElementById('x01ManualMode');
         const keyboardButton = document.getElementById('x01KeyboardMode');
+        const dartboardButton = document.getElementById('x01DartboardMode');
         manualButton.classList.toggle('selected', isManual);
         manualButton.setAttribute('aria-pressed', String(isManual));
-        keyboardButton.classList.toggle('selected', !isManual);
-        keyboardButton.setAttribute('aria-pressed', String(!isManual));
+        keyboardButton.classList.toggle('selected', mode === 'keyboard');
+        keyboardButton.setAttribute('aria-pressed', String(mode === 'keyboard'));
+        dartboardButton.classList.toggle('selected', mode === 'dartboard');
+        dartboardButton.setAttribute('aria-pressed', String(mode === 'dartboard'));
         document.getElementById('x01InputHint').textContent = isManual
             ? 'Vul de totale score van je beurt in'
-            : 'Tik per geworpen dart';
+            : mode === 'dartboard' ? 'Tik per dart op het bord' : 'Tik per geworpen dart';
         this.renderInput();
     }
 
@@ -392,6 +406,7 @@ class X01Game {
             document.getElementById('x01ManualFinishConfirm').hidden = false;
             document.getElementById('x01ManualMode').disabled = true;
             document.getElementById('x01KeyboardMode').disabled = true;
+            document.getElementById('x01DartboardMode').disabled = true;
             this.setStatus('Bevestig dat je laatste pijl een dubbel was.', 'warning');
             this.renderInput();
             return;
@@ -409,6 +424,7 @@ class X01Game {
         document.getElementById('x01ManualFinishConfirm').hidden = true;
         document.getElementById('x01ManualMode').disabled = false;
         document.getElementById('x01KeyboardMode').disabled = false;
+        document.getElementById('x01DartboardMode').disabled = false;
 
         if (isDouble) {
             this.finishLeg(score);
@@ -419,7 +435,7 @@ class X01Game {
 
     // Een gevulde worp mag opnieuw gekozen worden; een lege alleen als eerstvolgende.
     selectSlot(requestedIndex) {
-        if (this.isLocked || this.inputMode !== 'keyboard') return;
+        if (this.isLocked || this.inputMode === 'manual') return;
         const firstEmpty = this.keyboardDarts.findIndex(dart => dart === null);
         if (this.keyboardDarts[requestedIndex]) {
             this.activeDartIndex = requestedIndex;
@@ -430,13 +446,17 @@ class X01Game {
     }
 
     selectKeyboardDart(button) {
-        if (this.isLocked || this.inputMode !== 'keyboard' || this.activeDartIndex === -1) return;
-
-        this.keyboardDarts[this.activeDartIndex] = {
+        if (this.inputMode !== 'keyboard') return;
+        this.selectDart({
             label: button.dataset.label,
             points: Number(button.dataset.points),
             isDouble: button.dataset.double === 'true'
-        };
+        });
+    }
+
+    selectDart(dart) {
+        if (this.isLocked || this.inputMode === 'manual' || this.activeDartIndex === -1) return;
+        this.keyboardDarts[this.activeDartIndex] = dart;
 
         const result = this.evaluateKeyboardDarts();
         this.activeDartIndex = result.type === 'continue'
@@ -484,7 +504,8 @@ class X01Game {
         document.getElementById('x01Slots').hidden = isManual;
         document.getElementById('x01ManualNumber').hidden = !isManual;
         document.getElementById('x01ManualEntry').hidden = !isManual || pending;
-        document.getElementById('x01KeyboardEntry').hidden = isManual;
+        document.getElementById('x01KeyboardEntry').hidden = this.inputMode !== 'keyboard';
+        document.getElementById('x01DartboardEntry').hidden = this.inputMode !== 'dartboard';
         document.getElementById('x01InputFooter').hidden = pending;
 
         document.getElementById('x01ManualNumber').textContent = this.manualScore || '0';
@@ -509,13 +530,15 @@ class X01Game {
         document.querySelectorAll('[data-x01-dart]').forEach(button => {
             button.disabled = keysLocked;
         });
+        document.getElementById('x01DartboardMiss').disabled = keysLocked;
+        if (this.dartboard) this.dartboard.setEnabled(!keysLocked && this.inputMode === 'dartboard');
     }
 
     submitKeyboardVisit() {
         if (this.isLocked) return;
         const result = this.evaluateKeyboardDarts();
         if (result.type === 'bust') {
-            this.endTurn(result.points, true, this.players[this.currentPlayerIndex].remaining, 'Bust met het dartkeyboard. Je score blijft staan.');
+            this.endTurn(result.points, true, this.players[this.currentPlayerIndex].remaining, 'Bust. Je score blijft staan.');
         } else if (result.type === 'checkout') {
             this.finishLeg(result.points);
         } else if (result.dartsUsed < 3) {
@@ -573,7 +596,7 @@ class X01Game {
 
     recordVisit(points, outcome, scoreAfter) {
         const player = this.players[this.currentPlayerIndex];
-        const keyboard = this.inputMode === 'keyboard';
+        const keyboard = this.inputMode !== 'manual';
         const dartsUsed = keyboard ? this.evaluateKeyboardDarts().dartsUsed : 0;
         Statistics.recordVisit({
             gameId: this.statisticsGameId, game: 'x01', player: player.name,

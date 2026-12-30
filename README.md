@@ -20,6 +20,14 @@ de betreffende browser of geïnstalleerde webapp staan; gegevens uit de
 Cordova-app worden niet automatisch overgezet. De bestaande Android-build blijft
 beschikbaar.
 
+## X01 dartbord
+
+Kies tijdens X01 voor **Dartbord** om pijlen afzonderlijk in te voeren. Tik op
+de plek van de pijl; houd vast en verschuif voor een vergrote, fijnere selectie.
+Laat los om de pijl vast te leggen. Gebruik **MISS** voor een misser en
+**Wissen** om de laatste pijl te verwijderen. Het dartkeyboard blijft een
+alternatief voor invoer met een toetsenbord.
+
 ## Practice like a pro
 
 Kies in het hoofdmenu een professional en start de getoonde oefening. De

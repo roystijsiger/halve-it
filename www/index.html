@@ -239,6 +239,7 @@
                         <div class="x01-segmented" id="x01EntryModes" role="group" aria-label="Invoermethode">
                             <button class="selected" id="x01ManualMode" type="button" aria-pressed="true">Score typen</button>
                             <button id="x01KeyboardMode" type="button" aria-pressed="false">Dartkeyboard</button>
+                            <button id="x01DartboardMode" type="button" aria-pressed="false">Dartbord</button>
                         </div>
                     </div>
 
@@ -266,6 +267,21 @@
                             <button class="x01-key x01-special" type="button" data-x01-dart data-label="Bull" data-points="25" data-double="false">BULL <small>25</small></button>
                             <button class="x01-key x01-special bull" type="button" data-x01-dart data-label="DBull" data-points="50" data-double="true">DBULL <small>50</small></button>
                             <button class="x01-key x01-special miss" type="button" data-x01-dart data-label="Miss" data-points="0" data-double="false">MISS <small>0</small></button>
+                        </div>
+                    </div>
+
+                    <div id="x01DartboardEntry" class="x01-dartboard-entry" hidden>
+                        <p class="x01-dartboard-instructions" id="x01DartboardInstructions">Tik op het bord. Houd vast en verschuif voor meer precisie; laat los om te kiezen.</p>
+                        <div class="x01-dartboard-wrap" id="x01DartboardWrap">
+                            <svg id="x01Dartboard" viewBox="0 0 400 400" role="img" aria-label="Dartbord. Gebruik het dartkeyboard als alternatief voor toetsenbordinvoer." aria-describedby="x01DartboardInstructions"></svg>
+                            <div class="x01-dartboard-loupe" id="x01DartboardLoupe" hidden aria-hidden="true">
+                                <svg id="x01DartboardZoom"></svg>
+                                <span class="x01-dartboard-crosshair"></span>
+                            </div>
+                        </div>
+                        <div class="x01-dartboard-actions">
+                            <span id="x01DartboardPreview" aria-live="polite">Kies een plek op het bord</span>
+                            <button class="x01-key x01-special miss" id="x01DartboardMiss" type="button">MISS <small>0</small></button>
                         </div>
                     </div>
 
@@ -618,6 +634,7 @@
     <script src="js/statistics.js"></script>
     <script src="js/game.js"></script>
     <script src="js/dart-keyboard.js"></script>
+    <script src="js/dartboard.js"></script>
     <script src="js/checkout-engine.js"></script>
     <script src="js/checkout.js"></script>
     <script src="js/x01.js"></script>
