@@ -37,12 +37,6 @@
                     <p>Verzamel punten in 15 rondes met speciale opdrachten</p>
                 </button>
                 
-                <button class="game-card" id="checkoutTrainerBtn">
-                    <div class="game-icon">🎯</div>
-                    <h2>Checkout Trainer</h2>
-                    <p>Leer checkoutroutes en herstellen na een misser</p>
-                </button>
-
                 <button class="game-card" id="x01Btn">
                     <div class="game-icon">🎯</div>
                     <h2>X01</h2>
@@ -53,6 +47,12 @@
                     <div class="game-icon">🎯</div>
                     <h2>Practice like a pro</h2>
                     <p>Kies een prof en speel een van hun oefeningen</p>
+                </button>
+
+                <button class="game-card" id="checkoutTrainerBtn">
+                    <div class="game-icon">🎯</div>
+                    <h2>Checkout Trainer</h2>
+                    <p>Leer checkoutroutes en herstellen na een misser</p>
                 </button>
             </div>
         </div>
@@ -203,9 +203,8 @@
                 <div class="x01-match-heading">
                     <div>
                         <p class="x01-eyebrow" id="x01MatchFormat">501 · First to 3 legs</p>
-                        <h1><span id="x01MatchProgress">Leg 1</span> <span class="x01-title-note">· Double out</span></h1>
+                        <h1 id="x01MatchProgress">Leg 1</h1>
                     </div>
-                    <span class="x01-turn-pill">AAN DE BEURT <b id="x01TurnName">Speler 1</b></span>
                 </div>
 
                 <div class="x01-scoreboard" aria-label="Tussenstand">
@@ -229,18 +228,10 @@
                     </article>
                 </div>
 
-                <div class="x01-card x01-checkout" aria-live="polite">
-                    <span class="x01-checkout-label">CHECK-OUT</span>
-                    <div class="x01-checkout-text">
-                        <strong id="x01CheckoutRoute">-</strong>
-                        <span id="x01CheckoutHelp"></span>
-                    </div>
-                </div>
-
                 <section class="x01-card x01-input-panel" id="x01InputPanel">
                     <div class="x01-input-header">
                         <div>
-                            <h2>Score invoeren</h2>
+                            <h2>Score</h2>
                             <div class="x01-subtle" id="x01InputHint">Vul de totale score van je beurt in</div>
                         </div>
                         <div class="x01-segmented" id="x01EntryModes" role="group" aria-label="Invoermethode">
@@ -249,9 +240,16 @@
                         </div>
                     </div>
 
+                    <div class="x01-card x01-checkout" aria-live="polite">
+                        <span class="x01-checkout-label">CHECKOUT</span>
+                        <div class="x01-checkout-text">
+                            <strong id="x01CheckoutRoute">-</strong>
+                            <span id="x01CheckoutHelp"></span>
+                        </div>
+                    </div>
+
                     <div class="x01-current-visit">
                         <div class="x01-visit-main">
-                            <div class="x01-visit-label">HUIDIGE BEURT</div>
                             <div class="x01-slots" id="x01Slots" hidden>
                                 <button class="x01-slot" data-index="0" type="button">1<span id="x01DartDisplay0">—</span></button>
                                 <button class="x01-slot" data-index="1" type="button">2<span id="x01DartDisplay1">—</span></button>

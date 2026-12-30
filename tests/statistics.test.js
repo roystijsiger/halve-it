@@ -124,6 +124,16 @@ test('X01 bewaart totaalinvoer zonder pijlen en registreert alleen werkelijk geb
     assert.equal(app.run('Statistics.summarize(Statistics.getVisits()).unknownDartVisits'), 1);
 });
 
+test('X01 toont wedstrijdvorm compact maar met de juiste leg- en setregels', () => {
+    const app = createApp();
+    assert.equal(app.run(`X01Game.describeMatchFormat({ mode: 'firstTo', sets: 2, legs: 5 })`),
+        'First to 2 sets · 5 legs per set');
+    assert.equal(app.run(`X01Game.describeMatchFormat({ mode: 'bestOf', sets: 3, legs: 5 })`),
+        'Best of 3 sets · best of 5 legs per set');
+    assert.equal(app.run(`X01Game.describeMatchFormat({ mode: 'firstTo', sets: 1, legs: 1 })`),
+        'First to 1 leg');
+});
+
 test('X01 bewaart een checkout met minder dan drie pijlen als volledige pijlgegevens', () => {
     const app = createApp();
     app.run(`

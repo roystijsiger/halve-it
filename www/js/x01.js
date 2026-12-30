@@ -121,9 +121,11 @@ class X01Game {
 
     open() {
         this.renderPlayerFields();
+        document.getElementById('x01Screen').classList.remove('match-active');
         document.getElementById('x01Setup').classList.remove('hidden');
         document.getElementById('x01Match').classList.add('hidden');
         this.showScreen('x01Screen');
+        window.scrollTo(0, 0);
     }
 
     renderPlayerFields() {
@@ -196,6 +198,16 @@ class X01Game {
         return `${modeLabel} ${format.sets} sets · ${modeLabel.toLowerCase()} ${legsLabel} per set`;
     }
 
+    static describeMatchFormat(format) {
+        const modeLabel = format.mode === 'bestOf' ? 'Best of' : 'First to';
+        const legs = `${format.legs} ${format.legs === 1 ? 'leg' : 'legs'}`;
+        if (format.sets === 1) {
+            return `${modeLabel} ${legs}`;
+        }
+        const legsMode = format.mode === 'bestOf' ? 'best of ' : '';
+        return `${modeLabel} ${format.sets} sets · ${legsMode}${legs} per set`;
+    }
+
     updateFormatSummary() {
         document.getElementById('x01FormatSummary').textContent = X01Game.describeFormat(this.readFormat());
     }
@@ -232,11 +244,14 @@ class X01Game {
         this.statusMessage = '';
         this.statusType = '';
 
-        document.getElementById('x01MatchFormat').textContent = `${startScore} · ${X01Game.describeFormat(this.format)}`;
+        document.getElementById('x01MatchFormat').textContent =
+            `${startScore} · ${X01Game.describeMatchFormat(this.format)}`;
+        document.getElementById('x01Screen').classList.add('match-active');
         document.getElementById('x01Setup').classList.add('hidden');
         document.getElementById('x01Match').classList.remove('hidden');
         this.setInputMode('manual');
         this.startLeg();
+        window.scrollTo(0, 0);
     }
 
     startLeg() {
@@ -257,7 +272,7 @@ class X01Game {
             player.lastVisit = null;
         });
 
-        this.statusMessage = `${this.players[this.currentPlayerIndex].name} begint deze leg.`;
+        this.statusMessage = '';
         this.statusType = '';
         this.renderMatch();
         Caller.start();
@@ -476,6 +491,7 @@ class X01Game {
         });
 
         const total = isManual ? Number(this.manualScore || 0) : this.keyboardTotal();
+        document.querySelector('.x01-current-visit').classList.toggle('keyboard', !isManual);
         document.getElementById('x01VisitTotal').textContent = String(total);
         document.getElementById('x01SubmitValue').textContent = String(total);
 
@@ -593,7 +609,9 @@ class X01Game {
             document.getElementById(`x01PlayerNameDisplay${index}`).textContent = player.name;
             document.getElementById(`x01PlayerTally${index}`).textContent = this.describeTally(player);
             document.getElementById(`x01PlayerScore${index}`).textContent = player.remaining;
-            document.getElementById(`x01PlayerVisit${index}`).textContent = player.lastVisit || 'Nog geen beurt';
+            const visit = document.getElementById(`x01PlayerVisit${index}`);
+            visit.textContent = player.lastVisit || '';
+            visit.hidden = !player.lastVisit;
             document.getElementById(`x01PlayerCard${index}`).classList.toggle(
                 'active',
                 !this.isLocked && index === this.currentPlayerIndex
@@ -602,9 +620,6 @@ class X01Game {
 
         const currentPlayer = this.players[this.currentPlayerIndex];
         document.getElementById('x01MatchProgress').textContent = this.describeProgress();
-        document.getElementById('x01TurnName').textContent = this.finished
-            ? 'Wedstrijd afgelopen'
-            : this.legFinished ? 'Leg afgelopen' : currentPlayer.name;
         document.getElementById('x01Status').textContent = this.statusMessage;
         const status = document.getElementById('x01Status');
         status.classList.remove('error', 'success', 'warning');

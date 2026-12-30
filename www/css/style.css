@@ -596,15 +596,7 @@ h3 {
     text-align: left;
 }
 
-.x01-title-note {
-    color: var(--muted);
-    font-size: 17px;
-    font-weight: 500;
-    letter-spacing: -0.3px;
-}
-
-.x01-pill,
-.x01-turn-pill {
+.x01-pill {
     flex-shrink: 0;
     padding: 5px 8px;
     color: #a7b3a5;
@@ -615,11 +607,6 @@ h3 {
     font-weight: 750;
     letter-spacing: 1px;
     white-space: nowrap;
-}
-
-.x01-turn-pill b {
-    margin-left: 4px;
-    color: var(--text);
 }
 
 .x01-card {
@@ -709,7 +696,7 @@ h3 {
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    padding: 11px 15px;
+    padding: 8px 12px;
 }
 
 .x01-checkout-label {
@@ -726,7 +713,8 @@ h3 {
 }
 
 .x01-checkout-text strong {
-    display: block;
+    display: inline;
+    margin-right: 6px;
     font-size: 17px;
     font-weight: 800;
     letter-spacing: -0.3px;
@@ -803,6 +791,10 @@ h3 {
     background: var(--input);
     border: 1px solid #303b31;
     border-radius: 11px;
+}
+
+.x01-current-visit:not(.keyboard) .x01-visit-total {
+    display: none;
 }
 
 .x01-visit-main {
@@ -1120,6 +1112,10 @@ h3 {
     color: var(--muted);
     font-size: 13px;
     text-align: center;
+}
+
+.x01-status:empty {
+    display: none;
 }
 
 .x01-status.error {
@@ -2418,7 +2414,19 @@ select:focus-visible {
     }
 
     .x01-match {
-        gap: 10px;
+        gap: 8px;
+    }
+
+    .x01-topbar {
+        margin-bottom: 4px;
+    }
+
+    .x01-screen.match-active .x01-topbar h1 {
+        display: none;
+    }
+
+    .x01-topbar h1 {
+        font-size: 1.6em;
     }
 
     .x01-match-heading {
@@ -2435,16 +2443,12 @@ select:focus-visible {
         white-space: nowrap;
     }
 
-    .x01-title-note {
-        font-size: 14px;
-    }
-
     .x01-scoreboard {
         gap: 7px;
     }
 
     .x01-player-card {
-        padding: 10px 11px 9px;
+        padding: 10px 8px 9px;
     }
 
     .x01-caption,
@@ -2452,8 +2456,17 @@ select:focus-visible {
         font-size: 9px;
     }
 
+    .x01-card-top {
+        gap: 4px;
+    }
+
+    .x01-caption {
+        letter-spacing: 0.4px;
+    }
+
     .x01-pill {
-        padding: 3px 5px;
+        padding: 3px 4px;
+        letter-spacing: 0;
     }
 
     .x01-player-name {
@@ -2471,54 +2484,63 @@ select:focus-visible {
     }
 
     .x01-checkout {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 2px;
-        padding: 9px 12px;
+        align-items: center;
+        gap: 8px;
+        padding: 7px 10px;
     }
 
     .x01-checkout-text {
-        text-align: left;
+        text-align: right;
     }
 
     .x01-checkout-text strong {
         display: inline;
         margin-right: 6px;
-        font-size: 15px;
+        font-size: 14px;
+    }
+
+    .x01-checkout-text span {
+        display: none;
     }
 
     .x01-input-panel {
-        gap: 8px;
+        gap: 7px;
         padding: 10px;
     }
 
     .x01-input-header {
-        flex-direction: column;
-        align-items: stretch;
-        gap: 8px;
+        align-items: center;
+        gap: 6px;
     }
 
     .x01-input-header h2 {
-        font-size: 15px;
+        font-size: 14px;
     }
 
-    .x01-subtle {
-        font-size: 11px;
+    .x01-input-header .x01-subtle,
+    .x01-quick-label,
+    .x01-quick {
+        display: none;
     }
 
     .x01-segmented {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        flex-shrink: 0;
+        gap: 1px;
+        padding: 2px;
     }
 
     .x01-segmented button {
-        padding: 7px 9px;
-        font-size: 12px;
+        padding: 6px 7px;
+        font-size: 11px;
     }
 
     .x01-current-visit {
-        min-height: 66px;
-        padding: 7px 8px;
+        min-height: 58px;
+        padding: 7px 10px;
+    }
+
+    .x01-manual-number {
+        font-size: 26px;
     }
 
     .x01-slot {
@@ -2533,7 +2555,7 @@ select:focus-visible {
     }
 
     .x01-visit-total {
-        min-width: 52px;
+        min-width: 58px;
         padding-left: 8px;
     }
 
@@ -2576,8 +2598,8 @@ select:focus-visible {
     }
 
     .x01-numeric button {
-        height: 52px;
-        font-size: 24px;
+        height: 38px;
+        font-size: 21px;
     }
 }
 
