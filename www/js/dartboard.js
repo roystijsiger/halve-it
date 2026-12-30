@@ -20,14 +20,15 @@ class Dartboard {
 
     constructor(wrap, onSelect) {
         this.wrap = wrap;
-        this.board = wrap.querySelector('#x01Dartboard');
-        this.zoom = wrap.querySelector('#x01DartboardZoom');
-        this.loupe = wrap.querySelector('#x01DartboardLoupe');
-        this.preview = document.getElementById('x01DartboardPreview');
+        this.board = wrap.querySelector('.dartboard-surface');
+        this.zoom = wrap.querySelector('.dartboard-zoom');
+        this.loupe = wrap.querySelector('.x01-dartboard-loupe');
+        this.preview = wrap.parentElement.querySelector('.dartboard-preview');
         this.onSelect = onSelect;
         this.enabled = false;
         this.pointer = null;
-        this.draw();
+        Dartboard.draw(this.board);
+        Array.from(this.board.children).forEach(element => this.zoom.appendChild(element.cloneNode(true)));
 
         this.board.addEventListener('pointerdown', event => this.start(event));
         this.board.addEventListener('pointermove', event => this.move(event));
@@ -40,13 +41,13 @@ class Dartboard {
         });
     }
 
-    draw() {
+    static draw(board) {
         const svgNS = 'http://www.w3.org/2000/svg';
         const add = (name, attributes, text) => {
             const element = document.createElementNS(svgNS, name);
             Object.entries(attributes).forEach(([key, value]) => element.setAttribute(key, value));
             if (text) element.textContent = text;
-            this.board.appendChild(element);
+            board.appendChild(element);
         };
         const point = (radius, angle) => {
             const radians = angle * Math.PI / 180;
@@ -81,7 +82,6 @@ class Dartboard {
         });
         add('circle', { cx: 200, cy: 200, r: 15.9, fill: '#31875a', stroke: '#9a9d8e', 'stroke-width': 0.6 });
         add('circle', { cx: 200, cy: 200, r: 6.35, fill: '#c83e3d', stroke: '#9a9d8e', 'stroke-width': 0.6 });
-        Array.from(this.board.children).forEach(element => this.zoom.appendChild(element.cloneNode(true)));
     }
 
     setEnabled(enabled) {
@@ -106,7 +106,10 @@ class Dartboard {
         // Beweging in het vergrootglas is drie keer nauwkeuriger dan op het hele bord.
         const x = pointer.x + (event.clientX - pointer.startX) * 400 / pointer.rect.width / 3;
         const y = pointer.y + (event.clientY - pointer.startY) * 400 / pointer.rect.height / 3;
-        pointer.dart = Dartboard.hit(x, y);
+        pointer.dart = {
+            ...Dartboard.hit(x, y),
+            coordinates: { x, y }
+        };
         this.zoom.setAttribute('viewBox', `${x - 48} ${y - 48} 96 96`);
         this.preview.textContent = `${pointer.dart.label} · ${pointer.dart.points} punten`;
         this.loupe.hidden = false;

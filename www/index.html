@@ -273,14 +273,14 @@
                     <div id="x01DartboardEntry" class="x01-dartboard-entry" hidden>
                         <p class="x01-dartboard-instructions" id="x01DartboardInstructions">Tik op het bord. Houd vast en verschuif voor meer precisie; laat los om te kiezen.</p>
                         <div class="x01-dartboard-wrap" id="x01DartboardWrap">
-                            <svg id="x01Dartboard" viewBox="0 0 400 400" role="img" aria-label="Dartbord. Gebruik het dartkeyboard als alternatief voor toetsenbordinvoer." aria-describedby="x01DartboardInstructions"></svg>
+                            <svg class="dartboard-surface" id="x01Dartboard" viewBox="0 0 400 400" role="img" aria-label="Dartbord. Gebruik het dartkeyboard als alternatief voor toetsenbordinvoer." aria-describedby="x01DartboardInstructions"></svg>
                             <div class="x01-dartboard-loupe" id="x01DartboardLoupe" hidden aria-hidden="true">
-                                <svg id="x01DartboardZoom"></svg>
+                                <svg class="dartboard-zoom" id="x01DartboardZoom"></svg>
                                 <span class="x01-dartboard-crosshair"></span>
                             </div>
                         </div>
                         <div class="x01-dartboard-actions">
-                            <span id="x01DartboardPreview" aria-live="polite">Kies een plek op het bord</span>
+                            <span class="dartboard-preview" id="x01DartboardPreview" aria-live="polite">Kies een plek op het bord</span>
                             <button class="x01-key x01-special miss" id="x01DartboardMiss" type="button">MISS <small>0</small></button>
                         </div>
                     </div>
@@ -454,6 +454,11 @@
                 <div class="score-display" id="currentPlayerScore">0</div>
             </div>
 
+            <div class="half-it-entry-modes x01-segmented" role="group" aria-label="Invoermethode">
+                <button class="selected" id="halfItButtonsMode" type="button" aria-pressed="true">Knoppen</button>
+                <button id="halfItDartboardMode" type="button" aria-pressed="false">Dartbord</button>
+            </div>
+
             <div class="throw-input" id="throwInput">
                 <h3>Gooi invoeren</h3>
                 
@@ -489,6 +494,21 @@
                 <div class="special-buttons">
                     <button class="btn-success" id="successSpecialBtn">✅ Bevestig Worpen</button>
                     <button class="btn-danger" id="failSpecialBtn">❌ Niet Gelukt (Halveer)</button>
+                </div>
+            </div>
+
+            <div id="halfItDartboardEntry" class="x01-dartboard-entry" hidden>
+                <p class="x01-dartboard-instructions" id="halfItDartboardInstructions">Tik op het bord. Houd vast en verschuif voor meer precisie; laat los om te kiezen.</p>
+                <div class="x01-dartboard-wrap" id="halfItDartboardWrap">
+                    <svg class="dartboard-surface" id="halfItDartboard" viewBox="0 0 400 400" role="img" aria-label="Dartbord. Gebruik de knoppen als alternatief voor toetsenbordinvoer." aria-describedby="halfItDartboardInstructions"></svg>
+                    <div class="x01-dartboard-loupe" hidden aria-hidden="true">
+                        <svg class="dartboard-zoom"></svg>
+                        <span class="x01-dartboard-crosshair"></span>
+                    </div>
+                </div>
+                <div class="x01-dartboard-actions">
+                    <span class="dartboard-preview" aria-live="polite">Kies een plek op het bord</span>
+                    <button class="x01-key x01-special miss" id="halfItDartboardMiss" type="button">MISS <small>0</small></button>
                 </div>
             </div>
 
@@ -614,6 +634,22 @@
                         <option value="x01">X01</option>
                     </select>
                     <div id="statisticsSummary" aria-live="polite"></div>
+                    <section class="statistics-heatmap">
+                        <h3>Heatmap</h3>
+                        <label for="heatmapLimit">Aantal recente geregistreerde pijlen</label>
+                        <select id="heatmapLimit">
+                            <option value="50">Laatste 50</option>
+                            <option value="100" selected>Laatste 100</option>
+                            <option value="500">Laatste 500</option>
+                            <option value="all">Alle pijlen</option>
+                        </select>
+                        <p id="heatmapSummary" aria-live="polite"></p>
+                        <div class="heatmap-board">
+                            <svg id="heatmapBoard" viewBox="0 0 400 400" role="img" aria-label="Heatmap van geregistreerde bordlocaties"></svg>
+                            <canvas id="heatmapCanvas" width="100" height="100" aria-hidden="true"></canvas>
+                        </div>
+                        <p class="statistics-note">Alleen nieuwe pijlen met een bordlocatie verschijnen op de heatmap. De MISS-knop en oudere invoer hebben geen locatie. Pijlen buiten het scorebord worden niet op de kaart getekend.</p>
+                    </section>
                     <p class="statistics-note">Statistieken worden vanaf nu op dit apparaat bewaard en zijn gekoppeld aan de ingevoerde spelersnaam. Bij een beurttotaal zijn de pijlen onbekend. Doelpercentages tellen alleen pijlen met een bekend doel. Het gemiddelde gebruikt het ingevoerde totaal vóór halvering of bust; een gemist Half-It-doel telt daarin als 0.</p>
                     <button class="btn-reset" id="resetStatisticsBtn" type="button">🗑️ Reset statistieken</button>
                 </div>

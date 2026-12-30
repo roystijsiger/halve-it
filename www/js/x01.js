@@ -606,7 +606,8 @@ class X01Game {
             scoreBefore: player.remaining, scoreAfter, outcome,
             darts: keyboard ? this.keyboardDarts.slice(0, dartsUsed).map((dart, index) => ({
                 position: index + 1, label: dart.label, points: dart.points,
-                isDouble: dart.isDouble, onTarget: null
+                isDouble: dart.isDouble, onTarget: null,
+                ...(dart.coordinates ? { coordinates: dart.coordinates } : {})
             })) : []
         });
     }

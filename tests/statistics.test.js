@@ -152,6 +152,145 @@ test('X01 bewaart een checkout met minder dan drie pijlen als volledige pijlgege
     assert.equal(app.run('Statistics.summarize(Statistics.getVisits()).unknownDartVisits'), 0);
 });
 
+test('X01 bewaart bordlocaties alleen voor werkelijk gebruikte pijlen', () => {
+    const app = createApp();
+    app.run(`
+        var x = new X01Game();
+        x.players = [{ name: 'Ana', remaining: 40 }, { name: 'Bob', remaining: 100 }];
+        x.renderMatch = () => {};
+        x.inputMode = 'dartboard';
+        x.keyboardDarts = [
+            { label: 'S20', points: 20, isDouble: false, coordinates: { x: 200, y: 150 } },
+            { label: 'T20', points: 60, isDouble: false, coordinates: { x: 200, y: 100 } },
+            { label: 'S1', points: 1, isDouble: false, coordinates: { x: 220, y: 150 } }
+        ];
+        x.submitKeyboardVisit();
+    `);
+    const visit = app.run('Statistics.getVisits()[0]');
+    assert.equal(visit.outcome, 'bust');
+    assert.equal(visit.darts.length, 2);
+    assert.deepEqual({ ...visit.darts[1].coordinates }, { x: 200, y: 100 });
+});
+
+test('Half-It registreert daadwerkelijke bordtreffers naast het doel zonder extra score', () => {
+    const app = createApp();
+    app.run(`
+        game = new HalfItGame();
+        game.initGame(['Ana'], 'easy');
+        halfItBoardMode = true;
+        updateThrowDisplay = () => {};
+        selectHalfItBoardDart({ label: 'T20', points: 60, coordinates: { x: 200, y: 100 } });
+        selectHalfItBoardDart({ label: 'S1', points: 1, coordinates: { x: 220, y: 100 } });
+        selectHalfItBoardDart({ label: 'Miss', points: 0 });
+        currentThrowIndex = 0;
+        selectHalfItBoardDart({ label: 'T20', points: 60, coordinates: { x: 200, y: 100 } });
+        confirmThrows();
+    `);
+    const visit = app.run('Statistics.getVisits()[0]');
+    assert.equal(visit.visitPoints, 60);
+    assert.equal(visit.scoreAfter, 60);
+    assert.equal(visit.darts[1].number, 1);
+    assert.equal(visit.darts[1].onTarget, false);
+    assert.deepEqual({ ...visit.darts[1].coordinates }, { x: 220, y: 100 });
+    assert.equal('coordinates' in visit.darts[2], false);
+});
+
+test('Half-It slaat locaties voor bull en speciale opdrachten op en overschrijft oude invoer', () => {
+    const app = createApp();
+    app.run(`
+        game = new HalfItGame();
+        game.initGame(['Ana'], 'easy');
+        game.currentRoundIndex = 14;
+        halfItBoardMode = true;
+        updateThrowDisplay = () => {};
+        selectHalfItBoardDart({ label: 'DBull', points: 50, coordinates: { x: 200, y: 200 } });
+        currentThrowIndex = 0;
+        addThrow(25);
+        selectHalfItBoardDart({ label: 'Bull', points: 25, coordinates: { x: 200, y: 210 } });
+        selectHalfItBoardDart({ label: 'Miss', points: 0 });
+        confirmThrows();
+    `);
+    const bull = app.run('Statistics.getVisits()[0]');
+    assert.equal(bull.visitPoints, 50);
+    assert.equal('coordinates' in bull.darts[0], false);
+    assert.deepEqual({ ...bull.darts[1].coordinates }, { x: 200, y: 210 });
+
+    app.run(`
+        game.initGame(['Ana'], 'easy');
+        game.currentRoundIndex = 3;
+        game.specialMissions[0] = { type: 'specific_double', number: 20 };
+        window.specialThrows = [null, null, null];
+        specialBoardIndex = 0;
+        checkAllThrowsFilled = () => {};
+        updateHalfItBoardEnabled = () => {};
+        selectHalfItBoardDart({ label: 'D20', points: 40, coordinates: { x: 200, y: 35 } });
+        selectHalfItBoardDart({ label: 'Miss', points: 0 });
+        selectHalfItBoardDart({ label: 'S1', points: 1, coordinates: { x: 220, y: 100 } });
+        processSpecialResult(true);
+    `);
+    const special = app.run('Statistics.getVisits()[1]');
+    assert.equal(special.outcome, 'scored');
+    assert.equal(special.scoreAfter, 41);
+    assert.deepEqual({ ...special.darts[0].coordinates }, { x: 200, y: 35 });
+});
+
+test('recente pijlen tellen ook pijlen zonder locatie en negeren onbekende worpen', () => {
+    const app = createApp();
+    const result = app.run(`Statistics.recentDarts([
+        { darts: [{ position: 1, coordinates: { x: 1, y: 2 } }, null] },
+        { darts: [{ position: 2 }, { position: 3, coordinates: { x: 3, y: 4 } }] }
+    ], 2)`);
+    assert.deepEqual(Array.from(result, dart => dart.position), [2, 3]);
+});
+
+test('heatmap begrenst de selectie vóór het filteren op beschikbare locaties', () => {
+    const app = createApp();
+    const result = app.run(`
+        var image;
+        var canvas = { width: 100, height: 100, getContext: () => ({
+            createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+            putImageData: value => { image = value; }
+        }) };
+        var summary = {};
+        document.getElementById = id => ({
+            heatmapLimit: { value: '2' }, heatmapCanvas: canvas, heatmapSummary: summary
+        }[id]);
+        renderHeatmap([{ darts: [
+            { coordinates: { x: 200, y: 100 } },
+            { coordinates: { x: 399, y: 399 } },
+            { onTarget: false }
+        ] }]);
+        ({ text: summary.textContent, painted: image.data.some(value => value !== 0) });
+    `);
+    assert.match(result.text, /^0 van 2 pijlen op de kaart; 1 zonder locatie, 1 buiten het scorebord/);
+    assert.equal(result.painted, false);
+});
+
+test('Half-It bord neemt bij wisselen de eerstvolgende lege speciale worp', () => {
+    const app = createApp();
+    const index = app.run(`
+        game = new HalfItGame();
+        game.initGame(['Ana'], 'easy');
+        game.currentRoundIndex = 3;
+        window.specialThrows = [{ number: 20 }, null, null];
+        document.getElementById = () => ({ classList: { toggle() {} }, setAttribute() {} });
+        document.querySelector = () => ({ style: {} });
+        updateHalfItBoardEnabled = () => {};
+        setHalfItBoardMode(true);
+        specialBoardIndex;
+    `);
+    assert.equal(index, 1);
+});
+
+test('Half-It kleurdoelen komen overeen met het getekende bord inclusief bull', () => {
+    const app = createApp();
+    assert.equal(app.run("new HalfItGame().checkColorMatch(20, 2, 'red')"), true);
+    assert.equal(app.run("new HalfItGame().checkColorMatch(5, 1, 'white')"), true);
+    assert.equal(app.run("new HalfItGame().checkColorMatch(5, 3, 'green')"), true);
+    assert.equal(app.run("new HalfItGame().checkColorMatch(25, 1, 'green')"), true);
+    assert.equal(app.run("new HalfItGame().checkColorMatch(25, 2, 'red')"), true);
+});
+
 test('Beschadigde opslag wordt niet overschreven en opslagfouten worden gemeld', () => {
     const app = createApp();
     app.data.set('halfItStatistics', '{');

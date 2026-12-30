@@ -28,6 +28,21 @@ Laat los om de pijl vast te leggen. Gebruik **MISS** voor een misser en
 **Wissen** om de laatste pijl te verwijderen. Het dartkeyboard blijft een
 alternatief voor invoer met een toetsenbord.
 
+## Heatmap en Half-It
+
+Ook in Half-It kun je met **Dartbord** de werkelijke plek van elke pijl
+invoeren, inclusief pijlen naast het doel. De bestaande knoppen blijven
+beschikbaar. Bij een speciale opdracht kun je een ingevulde worp aantikken
+om deze te wijzigen.
+
+Bij **Statistieken** staat een heatmap met filters voor speler, spel en het
+aantal recent geregistreerde pijlen. Pijlen zonder exacte locatie tellen mee
+in het gekozen aantal, maar worden niet op de kaart getekend. Een pijl buiten
+het scorebord wordt apart geteld; de MISS-knop bewaart geen locatie. Locaties
+worden alleen voor nieuwe bord-invoer bij het bevestigen van de beurt lokaal
+opgeslagen en zijn niet uit oude scores af te leiden. De kleuren tonen de
+relatieve concentratie binnen de geselecteerde pijlen.
+
 ## Practice like a pro
 
 Kies in het hoofdmenu een professional en start de getoonde oefening. De

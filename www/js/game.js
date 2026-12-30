@@ -400,24 +400,12 @@ class HalfItGame {
     }
 
     checkColorMatch(number, multiplier, color) {
-        // Singles
-        const whiteSingles = [1, 4, 6, 9, 11, 15, 16, 17, 19];
-        const blackSingles = [2, 3, 5, 7, 8, 10, 12, 13, 14, 18, 20];
-        
-        // Double/Triple (inverse van singles)
-        const greenDoubleTriple = [2, 3, 5, 7, 8, 10, 12, 13, 14, 18, 20];
-        const redDoubleTriple = [1, 4, 6, 9, 11, 15, 16, 17, 19];
-
-        if (multiplier === 1) {
-            // Singles
-            if (color === 'white') return whiteSingles.includes(number);
-            if (color === 'black') return blackSingles.includes(number);
-        } else if (multiplier === 2 || multiplier === 3) {
-            // Doubles en Triples
-            if (color === 'green') return greenDoubleTriple.includes(number);
-            if (color === 'red') return redDoubleTriple.includes(number);
-        }
-        
+        if (number === 25) return (multiplier === 1 && color === 'green') || (multiplier === 2 && color === 'red');
+        if (!Number.isInteger(number) || number < 1 || number > 20) return false;
+        const whiteSingles = [1, 4, 5, 6, 9, 11, 15, 16, 17, 19];
+        const white = whiteSingles.includes(number);
+        if (multiplier === 1) return color === (white ? 'white' : 'black');
+        if (multiplier === 2 || multiplier === 3) return color === (white ? 'green' : 'red');
         return false;
     }
 

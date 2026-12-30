@@ -27,6 +27,11 @@ const Statistics = {
         }
     },
 
+    recentDarts(visits, limit) {
+        const darts = visits.flatMap(visit => visit.darts.filter(Boolean));
+        return limit === null ? darts : darts.slice(-limit);
+    },
+
     summarize(visits) {
         const darts = visits.flatMap(visit => visit.darts.filter(Boolean));
         const totals = visits.filter(visit => visit.visitPoints !== null);

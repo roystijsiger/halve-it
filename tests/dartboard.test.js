@@ -51,6 +51,7 @@ test('dragging selects with fine movement and cancellation does not add a dart',
     assert.equal(board.loupe.hidden, false);
     board.finish(event(230, 100));
     assert.equal(selected.label, 'T20');
+    assert.deepEqual(selected.coordinates, { x: 210, y: 100 });
     assert.equal(board.loupe.hidden, true);
 
     selected = null;

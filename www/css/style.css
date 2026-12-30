@@ -892,7 +892,7 @@ h3 {
     aspect-ratio: 1;
 }
 
-#x01Dartboard {
+.dartboard-surface {
     display: block;
     width: 100%;
     height: 100%;
@@ -901,7 +901,7 @@ h3 {
     cursor: crosshair;
 }
 
-#x01Dartboard.disabled {
+.dartboard-surface.disabled {
     opacity: 0.55;
     cursor: default;
 }
@@ -1409,6 +1409,41 @@ select:focus-visible {
 .statistics-note {
     font-size: 0.85em;
     opacity: 0.8;
+}
+
+.statistics-heatmap {
+    margin-top: 20px;
+    padding-top: 15px;
+    border-top: 1px solid var(--border);
+}
+
+.heatmap-board {
+    position: relative;
+    max-width: 380px;
+    margin: auto;
+}
+
+.heatmap-board svg,
+.heatmap-board canvas {
+    display: block;
+    width: 100%;
+}
+
+.heatmap-board canvas {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+    pointer-events: none;
+}
+
+.half-it-entry-modes {
+    width: fit-content;
+    margin: 0 auto 12px;
+}
+
+.special-throw-display.board-active {
+    outline: 2px solid var(--orange);
+    outline-offset: 3px;
 }
 
 .highscore-entry {

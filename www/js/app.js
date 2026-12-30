@@ -3,8 +3,12 @@
 let game = null;
 let currentColorSequenceInput = [];
 let currentThrows = [null, null, null];
+let currentThrowDarts = [null, null, null];
 let currentThrowIndex = 0;
 let halfItStatisticsGameId = null;
+let halfItBoardMode = false;
+let halfItDartboard = null;
+let specialBoardIndex = 0;
 
 // Wacht tot device ready is
 document.addEventListener('deviceready', onDeviceReady, false);
@@ -26,6 +30,8 @@ function initApp() {
     checkoutTrainer.init();
     const x01Game = new X01Game();
     x01Game.init();
+    halfItDartboard = new Dartboard(document.getElementById('halfItDartboardWrap'), selectHalfItBoardDart);
+    Dartboard.draw(document.getElementById('heatmapBoard'));
     const proPractice = new ProPractice();
     proPractice.init();
     setupEventListeners();
@@ -42,6 +48,7 @@ function setupEventListeners() {
     document.getElementById('closeStatisticsBtn').addEventListener('click', closeStatistics);
     document.getElementById('statisticsPlayer').addEventListener('change', renderStatistics);
     document.getElementById('statisticsGame').addEventListener('change', renderStatistics);
+    document.getElementById('heatmapLimit').addEventListener('change', renderStatistics);
     document.getElementById('resetStatisticsBtn').addEventListener('click', resetStatistics);
     document.getElementById('statisticsModal').addEventListener('click', event => {
         if (event.target.id === 'statisticsModal') closeStatistics();
@@ -77,6 +84,10 @@ function setupEventListeners() {
     });
     
     // Game screen
+    document.getElementById('halfItButtonsMode').addEventListener('click', () => setHalfItBoardMode(false));
+    document.getElementById('halfItDartboardMode').addEventListener('click', () => setHalfItBoardMode(true));
+    document.getElementById('halfItDartboardMiss').addEventListener('click', () =>
+        selectHalfItBoardDart({ label: 'Miss', points: 0, isDouble: false }));
     document.querySelectorAll('.btn-throw').forEach(btn => {
         btn.addEventListener('click', (e) => {
             const value = parseInt(e.target.getAttribute('data-value'));
@@ -223,6 +234,7 @@ function updateGameScreen() {
     
     // Reset throws
     currentThrows = [null, null, null];
+    currentThrowDarts = [null, null, null];
     currentThrowIndex = 0;
     updateThrowDisplay();
     
@@ -302,6 +314,7 @@ function updateGameScreen() {
         document.getElementById('specialInput').style.display = 'none';
         document.getElementById('nextPlayerBtn').style.display = 'none';
     }
+    setHalfItBoardMode(halfItBoardMode);
     
     // Update next round preview
     updateNextRoundPreview();
@@ -374,6 +387,9 @@ function updateThrowDisplay() {
                 else if (currentThrows[i] === 25) displayValue = '25';
                 else if (currentThrows[i] === 50) displayValue = '50';
             }
+            if (currentThrows[i] === 0 && currentThrowDarts[i] && currentThrowDarts[i].label !== 'Miss') {
+                displayValue = `Miss (${currentThrowDarts[i].label})`;
+            }
             valueDiv.textContent = displayValue;
             box.classList.add('filled');
         } else {
@@ -392,14 +408,78 @@ function updateThrowDisplay() {
     // Show confirm button when all throws are done
     const allFilled = currentThrows.every(t => t !== null);
     document.getElementById('confirmThrowsBtn').style.display = allFilled ? 'block' : 'none';
+    updateHalfItBoardEnabled();
 }
 
-function addThrow(multiplier) {
+function addThrow(multiplier, dart = null) {
     if (currentThrowIndex < 3) {
         currentThrows[currentThrowIndex] = multiplier;
+        currentThrowDarts[currentThrowIndex] = dart;
         currentThrowIndex++;
         updateThrowDisplay();
     }
+}
+
+function setHalfItBoardMode(enabled) {
+    if (enabled && !halfItBoardMode && game.getCurrentRound().type === 'special') {
+        specialBoardIndex = window.specialThrows.findIndex(throwValue => throwValue === null);
+        if (specialBoardIndex === -1) specialBoardIndex = 3;
+    }
+    halfItBoardMode = enabled;
+    const buttons = document.getElementById('halfItButtonsMode');
+    const board = document.getElementById('halfItDartboardMode');
+    buttons.classList.toggle('selected', !enabled);
+    buttons.setAttribute('aria-pressed', String(!enabled));
+    board.classList.toggle('selected', enabled);
+    board.setAttribute('aria-pressed', String(enabled));
+    document.getElementById('halfItDartboardEntry').hidden = !enabled;
+    document.querySelector('.throw-buttons').style.display = enabled ? 'none' : '';
+    updateHalfItBoardEnabled();
+}
+
+function updateHalfItBoardEnabled() {
+    if (!halfItDartboard) return;
+    const round = game.getCurrentRound();
+    const index = round.type === 'special' ? specialBoardIndex : currentThrowIndex;
+    const enabled = halfItBoardMode && index < 3;
+    halfItDartboard.setEnabled(enabled);
+    document.getElementById('halfItDartboardMiss').disabled = !enabled;
+    document.querySelectorAll('.special-throw-display').forEach((display, displayIndex) => {
+        display.classList.toggle('board-active', halfItBoardMode && round.type === 'special' && displayIndex === index);
+    });
+}
+
+function dartForHalfIt(dart) {
+    if (dart.label === 'Miss') return { number: 0, multiplier: 0, points: 0, ...('coordinates' in dart ? { coordinates: dart.coordinates } : {}) };
+    const bull = dart.label === 'Bull' || dart.label === 'DBull';
+    const multiplier = dart.label.startsWith('D') ? 2 : dart.label.startsWith('T') ? 3 : 1;
+    return {
+        number: bull ? 25 : Number(dart.label.slice(1)), multiplier, points: dart.points,
+        ...('coordinates' in dart ? { coordinates: dart.coordinates } : {})
+    };
+}
+
+function selectHalfItBoardDart(dart) {
+    if (!halfItBoardMode) return;
+    const round = game.getCurrentRound();
+    const hit = dartForHalfIt(dart);
+    if (round.type === 'special') {
+        if (specialBoardIndex >= 3) return;
+        window.specialThrows[specialBoardIndex] = hit;
+        document.getElementById(`specialDisplay${specialBoardIndex}`).textContent = dart.label;
+        specialBoardIndex = window.specialThrows.findIndex(throwValue => throwValue === null);
+        if (specialBoardIndex === -1) specialBoardIndex = 3;
+        checkAllThrowsFilled();
+        updateHalfItBoardEnabled();
+        return;
+    }
+    const value = round.type === 'bull'
+        ? hit.number === 25 ? hit.points : 0
+        : hit.number === round.number ? hit.multiplier : 0;
+    addThrow(value, { ...hit, label: dart.label });
+    currentThrowIndex = currentThrows.findIndex(throwValue => throwValue === null);
+    if (currentThrowIndex === -1) currentThrowIndex = 3;
+    updateThrowDisplay();
 }
 
 function selectThrowBox(throwIndex) {
@@ -443,7 +523,14 @@ function confirmThrows() {
         round: roundNumber, target: round.type === 'bull' ? 'bull' : round.number,
         visitPoints: currentThrows.reduce((sum, value) => sum + (round.type === 'bull' ? value : value * round.number), 0),
         scoreBefore: oldScore, scoreAfter: player.score, outcome: allMisses ? 'halved' : 'scored',
-        darts: currentThrows.map((value, index) => ({
+        darts: currentThrows.map((value, index) => currentThrowDarts[index] ? ({
+            position: index + 1,
+            number: currentThrowDarts[index].number || null,
+            multiplier: currentThrowDarts[index].number ? currentThrowDarts[index].multiplier : null,
+            points: currentThrowDarts[index].number ? currentThrowDarts[index].points : null,
+            onTarget: value !== 0,
+            ...(currentThrowDarts[index].coordinates ? { coordinates: currentThrowDarts[index].coordinates } : {})
+        }) : ({
             position: index + 1,
             number: value === 0 ? null : (round.type === 'bull' ? 25 : round.number),
             multiplier: value === 0 ? null : (round.type === 'bull' ? value / 25 : value),
@@ -494,6 +581,7 @@ function setupSpecialMissionInput() {
     
     // Array to store throw values
     window.specialThrows = [null, null, null];
+    specialBoardIndex = 0;
     
     // Container voor 3 worpen naast elkaar
     const throwsContainer = document.createElement('div');
@@ -516,7 +604,12 @@ function setupSpecialMissionInput() {
     document.querySelectorAll('.special-throw-display').forEach(display => {
         display.addEventListener('click', (e) => {
             const throwIndex = parseInt(e.target.getAttribute('data-throw'));
-            showSpecialKeyboard(mission, throwIndex);
+            if (halfItBoardMode) {
+                specialBoardIndex = throwIndex;
+                updateHalfItBoardEnabled();
+            } else {
+                showSpecialKeyboard(mission, throwIndex);
+            }
         });
     });
 }
@@ -1445,7 +1538,8 @@ function processSpecialResult(success) {
             darts: throws.map((dart, index) => dart ? {
                 position: index + 1, number: dart.number || null,
                 multiplier: dart.number ? dart.multiplier : null,
-                points: dart.number ? dart.points : null, onTarget: null
+                points: dart.number ? dart.points : null, onTarget: null,
+                ...(dart.coordinates ? { coordinates: dart.coordinates } : {})
             } : null)
         });
     }
@@ -1717,6 +1811,7 @@ function renderStatistics() {
         const gameType = document.getElementById('statisticsGame').value;
         const visits = Statistics.getVisits().filter(visit =>
             (!player || visit.player === player) && (!gameType || visit.game === gameType));
+        renderHeatmap(visits);
         if (!visits.length) {
             container.textContent = 'Nog geen statistieken voor deze selectie.';
             return;
@@ -1738,7 +1833,62 @@ function renderStatistics() {
     } catch (error) {
         console.error('Kon statistieken niet lezen:', error);
         container.textContent = 'Statistieken konden niet worden gelezen. Reset ze alleen als je de gegevens wilt verwijderen.';
+        document.getElementById('heatmapSummary').textContent = 'Heatmap kon niet worden geladen.';
     }
+}
+
+function renderHeatmap(visits) {
+    const limitValue = document.getElementById('heatmapLimit').value;
+    const darts = Statistics.recentDarts(visits, limitValue === 'all' ? null : Number(limitValue));
+    const locations = darts.map(dart => dart.coordinates).filter(coordinates =>
+        coordinates && Number.isFinite(coordinates.x) && Number.isFinite(coordinates.y));
+    const onBoard = locations.filter(({ x, y }) => Math.hypot(x - 200, y - 200) <= 170);
+    const knownTargets = darts.filter(dart => typeof dart.onTarget === 'boolean');
+    const hits = knownTargets.filter(dart => dart.onTarget).length;
+    const targetText = knownTargets.length
+        ? ` Op doel: ${Math.round(hits / knownTargets.length * 100)}% (${hits}/${knownTargets.length}).`
+        : '';
+    document.getElementById('heatmapSummary').textContent =
+        `${onBoard.length} van ${darts.length} pijlen op de kaart; ${darts.length - locations.length} zonder locatie, ${locations.length - onBoard.length} buiten het scorebord.${targetText} Geel naar rood betekent meer concentratie.`;
+
+    const canvas = document.getElementById('heatmapCanvas');
+    const context = canvas.getContext('2d');
+    const width = canvas.width;
+    const height = canvas.height;
+    const density = new Float32Array(width * height);
+    const sigma = 5;
+    let maximum = 0;
+    onBoard.forEach(({ x, y }) => {
+        const cx = x * width / 400;
+        const cy = y * height / 400;
+        const radius = sigma * 3;
+        const minX = Math.max(0, Math.floor(cx - radius));
+        const maxX = Math.min(width - 1, Math.ceil(cx + radius));
+        const minY = Math.max(0, Math.floor(cy - radius));
+        const maxY = Math.min(height - 1, Math.ceil(cy + radius));
+        for (let py = minY; py <= maxY; py++) {
+            for (let px = minX; px <= maxX; px++) {
+                const distance = (px - cx) ** 2 + (py - cy) ** 2;
+                const index = py * width + px;
+                density[index] += Math.exp(-distance / (2 * sigma ** 2));
+                maximum = Math.max(maximum, density[index]);
+            }
+        }
+    });
+
+    const image = context.createImageData(width, height);
+    if (maximum > 0) {
+        for (let index = 0; index < density.length; index++) {
+            const intensity = density[index] / maximum;
+            const x = (index % width + 0.5) * 400 / width;
+            const y = (Math.floor(index / width) + 0.5) * 400 / height;
+            if (intensity < 0.02 || Math.hypot(x - 200, y - 200) > 170) continue;
+            image.data[index * 4] = 255;
+            image.data[index * 4 + 1] = Math.round(235 * (1 - intensity));
+            image.data[index * 4 + 3] = Math.round(210 * Math.sqrt(intensity));
+        }
+    }
+    context.putImageData(image, 0, 0);
 }
 
 function closeStatistics() {
