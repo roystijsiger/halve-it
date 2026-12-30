@@ -502,6 +502,7 @@ class X01Game {
 
     renderInput() {
         const isManual = this.inputMode === 'manual';
+        document.getElementById('x01InputPanel').classList.toggle('dartboard-mode', this.inputMode === 'dartboard');
         const pending = this.pendingManualScore !== null;
         const hasPlayers = this.players.length > 0;
         const result = hasPlayers && !isManual

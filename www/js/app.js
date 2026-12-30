@@ -307,6 +307,7 @@ function updateGameScreen() {
     document.getElementById('currentPlayerScore').textContent = player.score;
     
     // Toon correcte input sectie
+    document.getElementById('halfItSpecialButtons').hidden = round.type !== 'special';
     if (round.type === 'special') {
         document.getElementById('throwInput').style.display = 'none';
         document.getElementById('specialInput').style.display = 'block';
@@ -436,6 +437,7 @@ function setHalfItBoardMode(enabled) {
         if (specialBoardIndex === -1) specialBoardIndex = 3;
     }
     halfItBoardMode = enabled;
+    document.getElementById('gameScreen').classList.toggle('dartboard-mode', enabled);
     const buttons = document.getElementById('halfItButtonsMode');
     const board = document.getElementById('halfItDartboardMode');
     buttons.classList.toggle('selected', !enabled);

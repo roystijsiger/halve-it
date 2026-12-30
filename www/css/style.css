@@ -1109,6 +1109,31 @@ h3 {
     gap: 9px;
 }
 
+.x01-input-panel.dartboard-mode .x01-input-footer,
+#gameScreen.dartboard-mode #halfItInputFooter {
+    position: sticky;
+    top: env(safe-area-inset-top, 0px);
+    z-index: 3;
+    padding: 6px 0;
+    background: var(--page);
+}
+
+#gameScreen.dartboard-mode #confirmThrowsBtn {
+    margin: 0;
+}
+
+#gameScreen.dartboard-mode .special-buttons {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    margin: 0;
+}
+
+#gameScreen.dartboard-mode .special-buttons button {
+    min-height: 44px;
+    padding: 8px;
+    font-size: 13px;
+}
+
 .x01-secondary {
     padding: 11px 15px;
     color: #d1ddd0;
@@ -2287,6 +2312,7 @@ select:focus-visible {
 /* Toast Notifications */
 .toast {
     position: fixed;
+    pointer-events: none;
     top: 80px;
     left: 50%;
     transform: translateX(-50%) translateY(-100px);

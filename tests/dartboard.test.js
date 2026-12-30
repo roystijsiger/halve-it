@@ -27,7 +27,7 @@ test('maps all board sectors and scoring rings to darts', () => {
     assert.equal(Dartboard.hit(200, 92).label, 'S20');
 });
 
-test('dragging selects with fine movement and cancellation does not add a dart', () => {
+test('dragging tracks the pointer and cancellation does not add a dart', () => {
     const board = Object.create(Dartboard.prototype);
     let captured = false;
     let selected;
@@ -47,11 +47,11 @@ test('dragging selects with fine movement and cancellation does not add a dart',
 
     board.start(event(200, 100));
     board.move(event(230, 130));
-    assert.equal(board.viewBox, '167 67 96 96');
+    assert.equal(board.viewBox, '182 82 96 96');
     assert.equal(board.loupe.hidden, false);
     board.finish(event(230, 130));
     assert.equal(selected.label, 'S1');
-    assert.deepEqual(selected.coordinates, { x: 215, y: 115 });
+    assert.deepEqual(selected.coordinates, { x: 230, y: 130 });
     assert.equal(board.loupe.hidden, true);
 
     selected = null;
@@ -98,4 +98,33 @@ test('dartboard and keyboard share darts, checkout rules and recorded details', 
     game.recordVisit(40, 'checkout', 0);
     assert.equal(visit.detail, 'darts');
     assert.deepEqual(Array.from(visit.darts, dart => dart.label), ['S20', 'D10']);
+});
+
+test('X01 enables the persistent action bar only for dartboard input', () => {
+    const elements = new Map();
+    const makeElement = () => ({
+        classList: {
+            states: {},
+            toggle(name, enabled) { this.states[name] = enabled; }
+        },
+        firstChild: {},
+        setAttribute() {}
+    });
+    const document = {
+        getElementById(id) {
+            if (!elements.has(id)) elements.set(id, makeElement());
+            return elements.get(id);
+        },
+        querySelector: () => makeElement(),
+        querySelectorAll: () => []
+    };
+    const context = { document, window: {} };
+    vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'www', 'js', 'x01.js'), 'utf8'), context);
+    const game = new context.window.X01Game();
+    game.inputMode = 'dartboard';
+    game.renderInput();
+    assert.equal(document.getElementById('x01InputPanel').classList.states['dartboard-mode'], true);
+    game.inputMode = 'keyboard';
+    game.renderInput();
+    assert.equal(document.getElementById('x01InputPanel').classList.states['dartboard-mode'], false);
 });

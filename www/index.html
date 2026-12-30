@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: https://ssl.gstatic.com 'unsafe-eval' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; media-src *; img-src 'self' data: content:;">
     <meta name="theme-color" content="#101411">
-    <title>Halve It! Darts</title>
+    <title>DartLab</title>
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="apple-touch-icon" href="img/icon-192.png">
     <link rel="stylesheet" href="css/style.css">
@@ -14,7 +14,7 @@
     <div id="app">
         <!-- Game Selection Screen -->
         <div id="gameSelectionScreen" class="screen active">
-            <h1>🎯 Darts App</h1>
+            <h1>🎯 DartLab</h1>
             <p class="subtitle">Kies je speltype</p>
             
             <button class="btn-highscores" id="showHighscoresBtn">🏆 Highscores</button>
@@ -270,18 +270,23 @@
                         </div>
                     </div>
 
+                    <div class="x01-input-footer" id="x01InputFooter">
+                        <button class="x01-secondary" id="x01Clear" type="button" title="Laatste invoer verwijderen">⌫ <span>Wissen</span></button>
+                        <button class="x01-submit" id="x01Submit" type="button" disabled>Verwerk score <span id="x01SubmitValue">0</span></button>
+                    </div>
+
                     <div id="x01DartboardEntry" class="x01-dartboard-entry" hidden>
                         <p class="x01-dartboard-instructions" id="x01DartboardInstructions">Tik op het bord. Houd vast en verschuif voor meer precisie; laat los om te kiezen.</p>
+                        <div class="x01-dartboard-actions">
+                            <span class="dartboard-preview" id="x01DartboardPreview" aria-live="polite">Kies een plek op het bord</span>
+                            <button class="x01-key x01-special miss" id="x01DartboardMiss" type="button">MISS <small>0</small></button>
+                        </div>
                         <div class="x01-dartboard-wrap" id="x01DartboardWrap">
                             <svg class="dartboard-surface" id="x01Dartboard" viewBox="0 0 400 400" role="img" aria-label="Dartbord. Gebruik het dartkeyboard als alternatief voor toetsenbordinvoer." aria-describedby="x01DartboardInstructions"></svg>
                             <div class="x01-dartboard-loupe" id="x01DartboardLoupe" hidden aria-hidden="true">
                                 <svg class="dartboard-zoom" id="x01DartboardZoom"></svg>
                                 <span class="x01-dartboard-crosshair"></span>
                             </div>
-                        </div>
-                        <div class="x01-dartboard-actions">
-                            <span class="dartboard-preview" id="x01DartboardPreview" aria-live="polite">Kies een plek op het bord</span>
-                            <button class="x01-key x01-special miss" id="x01DartboardMiss" type="button">MISS <small>0</small></button>
                         </div>
                     </div>
 
@@ -291,10 +296,6 @@
                         <button class="x01-submit" id="x01ManualFinishYes" type="button">Ja, finish</button>
                     </div>
 
-                    <div class="x01-input-footer" id="x01InputFooter">
-                        <button class="x01-secondary" id="x01Clear" type="button" title="Laatste invoer verwijderen">⌫ <span>Wissen</span></button>
-                        <button class="x01-submit" id="x01Submit" type="button" disabled>Verwerk score <span id="x01SubmitValue">0</span></button>
-                    </div>
                 </section>
 
                 <p id="x01Status" class="x01-status" role="status" aria-live="polite"></p>
@@ -485,13 +486,15 @@
                     <button class="btn-throw" data-value="3">Triple</button>
                 </div>
 
-                <button class="btn-primary" id="confirmThrowsBtn" style="display: none;">Bevestig Worpen</button>
             </div>
 
             <div class="special-input" id="specialInput" style="display: none;">
                 <div id="specialNumberInputs" class="special-number-inputs"></div>
-                
-                <div class="special-buttons">
+            </div>
+
+            <div id="halfItInputFooter">
+                <button class="btn-primary" id="confirmThrowsBtn" style="display: none;">Bevestig Worpen</button>
+                <div class="special-buttons" id="halfItSpecialButtons" hidden>
                     <button class="btn-success" id="successSpecialBtn">✅ Bevestig Worpen</button>
                     <button class="btn-danger" id="failSpecialBtn">❌ Niet Gelukt (Halveer)</button>
                 </div>
@@ -499,16 +502,16 @@
 
             <div id="halfItDartboardEntry" class="x01-dartboard-entry" hidden>
                 <p class="x01-dartboard-instructions" id="halfItDartboardInstructions">Tik op het bord. Houd vast en verschuif voor meer precisie; laat los om te kiezen.</p>
+                <div class="x01-dartboard-actions">
+                    <span class="dartboard-preview" aria-live="polite">Kies een plek op het bord</span>
+                    <button class="x01-key x01-special miss" id="halfItDartboardMiss" type="button">MISS <small>0</small></button>
+                </div>
                 <div class="x01-dartboard-wrap" id="halfItDartboardWrap">
                     <svg class="dartboard-surface" id="halfItDartboard" viewBox="0 0 400 400" role="img" aria-label="Dartbord. Gebruik de knoppen als alternatief voor toetsenbordinvoer." aria-describedby="halfItDartboardInstructions"></svg>
                     <div class="x01-dartboard-loupe" hidden aria-hidden="true">
                         <svg class="dartboard-zoom"></svg>
                         <span class="x01-dartboard-crosshair"></span>
                     </div>
-                </div>
-                <div class="x01-dartboard-actions">
-                    <span class="dartboard-preview" aria-live="polite">Kies een plek op het bord</span>
-                    <button class="x01-key x01-special miss" id="halfItDartboardMiss" type="button">MISS <small>0</small></button>
                 </div>
             </div>
 

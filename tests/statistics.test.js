@@ -26,6 +26,7 @@ function createApp() {
     }
     vm.runInContext(`
         showToast = message => messages.push(message);
+        var originalUpdateGameScreen = updateGameScreen;
         updateGameScreen = () => {};
         showResults = () => {};
     `, vm.createContext(Object.assign(context, { messages })));
@@ -282,6 +283,44 @@ test('Half-It bord neemt bij wisselen de eerstvolgende lege speciale worp', () =
         specialBoardIndex;
     `);
     assert.equal(index, 1);
+});
+
+test('Half-It toont de juiste bevestigingsknoppen en zet de bordmodus per ronde', () => {
+    const app = createApp();
+    const result = app.run(`
+        var elements = new Map();
+        function getElement(id) {
+            if (!elements.has(id)) elements.set(id, {
+                style: {},
+                classList: {
+                    states: {},
+                    toggle(name, enabled) { this.states[name] = enabled; },
+                    add() {}, remove() {}
+                },
+                setAttribute() {},
+                querySelectorAll() { return []; }
+            });
+            return elements.get(id);
+        }
+        document.getElementById = getElement;
+        document.querySelector = () => getElement('throw-buttons');
+        updateGameScreen = originalUpdateGameScreen;
+        game = new HalfItGame();
+        game.initGame(['Ana'], 'easy');
+        game.players[0].inputMode = 'dartboard';
+        updateThrowDisplay = () => {};
+        updateNextRoundPreview = () => {};
+        setupSpecialMissionInput = () => {};
+        updateGameScreen();
+        var normalHidden = getElement('halfItSpecialButtons').hidden;
+        var boardMode = getElement('gameScreen').classList.states['dartboard-mode'];
+        game.currentRoundIndex = 3;
+        updateGameScreen();
+        ({ normalHidden, boardMode, specialHidden: getElement('halfItSpecialButtons').hidden });
+    `);
+    assert.equal(result.normalHidden, true);
+    assert.equal(result.boardMode, true);
+    assert.equal(result.specialHidden, false);
 });
 
 test('Half-It kleurdoelen komen overeen met het getekende bord inclusief bull', () => {

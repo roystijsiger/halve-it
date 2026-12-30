@@ -1,8 +1,8 @@
 {
   "name": "com.darts.halfit",
-  "displayName": "Halve It!",
+  "displayName": "DartLab",
   "version": "1.0.0",
-  "description": "Halve It! Darts Game",
+  "description": "DartLab Darts Game",
   "main": "index.js",
   "scripts": {
     "dev": "browser-sync start --server www --files \"www/**/*\" --no-notify --no-ui --no-open",

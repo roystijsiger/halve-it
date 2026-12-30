@@ -1,6 +1,6 @@
 {
-    "name": "Halve It! Darts",
-    "short_name": "Halve It!",
+    "name": "DartLab",
+    "short_name": "DartLab",
     "description": "Dartspellen en trainingen",
     "start_url": "./",
     "scope": "./",

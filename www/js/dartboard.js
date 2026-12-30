@@ -103,9 +103,8 @@ class Dartboard {
     move(event) {
         if (!this.pointer || event.pointerId !== this.pointer.id) return;
         const pointer = this.pointer;
-        // De selectie beweegt half zo ver als de vinger voor precieze invoer.
-        const x = pointer.x + (event.clientX - pointer.startX) * 400 / pointer.rect.width / 2;
-        const y = pointer.y + (event.clientY - pointer.startY) * 400 / pointer.rect.height / 2;
+        const x = pointer.x + (event.clientX - pointer.startX) * 400 / pointer.rect.width;
+        const y = pointer.y + (event.clientY - pointer.startY) * 400 / pointer.rect.height;
         pointer.dart = {
             ...Dartboard.hit(x, y),
             coordinates: { x, y }
