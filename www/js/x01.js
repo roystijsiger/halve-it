@@ -44,9 +44,9 @@ class X01Game {
         document.getElementById('x01FormatBestOf').addEventListener('click', () => this.setFormatMode('bestOf'));
         document.getElementById('x01Legs').addEventListener('change', () => this.updateFormatSummary());
         document.getElementById('x01Sets').addEventListener('change', () => this.updateFormatSummary());
-        document.getElementById('x01ManualMode').addEventListener('click', () => this.setInputMode('manual'));
-        document.getElementById('x01KeyboardMode').addEventListener('click', () => this.setInputMode('keyboard'));
-        document.getElementById('x01DartboardMode').addEventListener('click', () => this.setInputMode('dartboard'));
+        document.getElementById('x01ManualMode').addEventListener('click', () => this.selectInputMode('manual'));
+        document.getElementById('x01KeyboardMode').addEventListener('click', () => this.selectInputMode('keyboard'));
+        document.getElementById('x01DartboardMode').addEventListener('click', () => this.selectInputMode('dartboard'));
         document.getElementById('x01Submit').addEventListener('click', () => this.submitVisit());
         document.getElementById('x01Clear').addEventListener('click', () => this.clearLast());
         document.getElementById('x01ManualFinishYes').addEventListener('click', () => this.confirmManualFinish(true));
@@ -245,7 +245,8 @@ class X01Game {
             remaining: startScore,
             lastVisit: null,
             legs: 0,
-            sets: 0
+            sets: 0,
+            inputMode: PlayerNames.getInputMode(name, 'x01') || 'manual'
         }));
         this.legStarterIndex = 1;
         this.legNumber = 0;
@@ -262,7 +263,6 @@ class X01Game {
         document.getElementById('x01Screen').classList.add('match-active');
         document.getElementById('x01Setup').classList.add('hidden');
         document.getElementById('x01Match').classList.remove('hidden');
-        this.setInputMode('manual');
         this.startLeg();
         window.scrollTo(0, 0);
     }
@@ -285,6 +285,7 @@ class X01Game {
             player.lastVisit = null;
         });
 
+        this.setInputMode(this.players[this.currentPlayerIndex].inputMode || 'manual');
         this.statusMessage = '';
         this.statusType = '';
         this.renderMatch();
@@ -306,6 +307,14 @@ class X01Game {
         document.getElementById('x01KeyboardMode').disabled = false;
         document.getElementById('x01DartboardMode').disabled = false;
         if (this.dartboard) this.dartboard.cancel();
+    }
+
+    selectInputMode(mode) {
+        if (this.pendingManualScore !== null || this.isLocked) return;
+        this.setInputMode(mode);
+        const player = this.players[this.currentPlayerIndex];
+        player.inputMode = mode;
+        PlayerNames.saveInputMode(player.name, 'x01', mode);
     }
 
     setInputMode(mode) {
@@ -556,6 +565,7 @@ class X01Game {
 
         this.resetVisitInput();
         this.currentPlayerIndex = (this.currentPlayerIndex + 1) % this.players.length;
+        this.setInputMode(this.players[this.currentPlayerIndex].inputMode || 'manual');
         this.statusMessage = message;
         this.statusType = isBust ? 'error' : '';
         this.renderMatch();

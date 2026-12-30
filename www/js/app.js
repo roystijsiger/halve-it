@@ -84,8 +84,8 @@ function setupEventListeners() {
     });
     
     // Game screen
-    document.getElementById('halfItButtonsMode').addEventListener('click', () => setHalfItBoardMode(false));
-    document.getElementById('halfItDartboardMode').addEventListener('click', () => setHalfItBoardMode(true));
+    document.getElementById('halfItButtonsMode').addEventListener('click', () => selectHalfItBoardMode(false));
+    document.getElementById('halfItDartboardMode').addEventListener('click', () => selectHalfItBoardMode(true));
     document.getElementById('halfItDartboardMiss').addEventListener('click', () =>
         selectHalfItBoardDart({ label: 'Miss', points: 0, isDouble: false }));
     document.querySelectorAll('.btn-throw').forEach(btn => {
@@ -212,6 +212,9 @@ function startGame() {
     // Game is al geinitialiseerd in showMissionPreview
     // Spelersnamen opslaan
     PlayerNames.saveAll(game.players.map(p => p.name));
+    game.players.forEach(player => {
+        player.inputMode = PlayerNames.getInputMode(player.name, 'half-it') || 'buttons';
+    });
     halfItStatisticsGameId = Statistics.newGameId();
     
     showScreen('gameScreen');
@@ -314,7 +317,7 @@ function updateGameScreen() {
         document.getElementById('specialInput').style.display = 'none';
         document.getElementById('nextPlayerBtn').style.display = 'none';
     }
-    setHalfItBoardMode(halfItBoardMode);
+    setHalfItBoardMode(player.inputMode === 'dartboard');
     
     // Update next round preview
     updateNextRoundPreview();
@@ -418,6 +421,13 @@ function addThrow(multiplier, dart = null) {
         currentThrowIndex++;
         updateThrowDisplay();
     }
+}
+
+function selectHalfItBoardMode(enabled) {
+    setHalfItBoardMode(enabled);
+    const player = game.getCurrentPlayer();
+    player.inputMode = enabled ? 'dartboard' : 'buttons';
+    PlayerNames.saveInputMode(player.name, 'half-it', player.inputMode);
 }
 
 function setHalfItBoardMode(enabled) {

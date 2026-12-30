@@ -27,6 +27,8 @@ de plek van de pijl; houd vast en verschuif voor een vergrote, fijnere selectie.
 Laat los om de pijl vast te leggen. Gebruik **MISS** voor een misser en
 **Wissen** om de laatste pijl te verwijderen. Het dartkeyboard blijft een
 alternatief voor invoer met een toetsenbord.
+De gekozen invoermethode wordt per spelersnaam en speltype op het apparaat
+onthouden en automatisch gekozen als die speler weer aan de beurt is.
 
 ## Heatmap en Half-It
 

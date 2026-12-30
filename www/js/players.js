@@ -1,8 +1,51 @@
 // Gedeelde spelersnamen voor alle speltypes, opgeslagen in localStorage.
 const PlayerNames = {
     STORAGE_KEY: 'halfItPlayerNames',
+    INPUT_MODES_KEY: 'halfItPlayerInputModes',
+    INPUT_MODES: { x01: ['manual', 'keyboard', 'dartboard'], 'half-it': ['buttons', 'dartboard'] },
     NEW_PLAYER_VALUE: '__new__',
     MAX_NAMES: 20,
+
+    readInputModes() {
+        const saved = localStorage.getItem(this.INPUT_MODES_KEY);
+        if (!saved) return [];
+        const data = JSON.parse(saved);
+        if (!Array.isArray(data) || data.some(entry =>
+            !entry || typeof entry.name !== 'string' || !entry.name.trim() || typeof entry.game !== 'string' ||
+            !Object.prototype.hasOwnProperty.call(this.INPUT_MODES, entry.game) || !this.INPUT_MODES[entry.game].includes(entry.mode))) {
+            throw new Error('Onbekend formaat van opgeslagen invoermethoden.');
+        }
+        return data;
+    },
+
+    getInputMode(name, game) {
+        try {
+            const key = name.trim().toLowerCase();
+            const preference = this.readInputModes().find(entry => entry.name === key && entry.game === game);
+            return preference ? preference.mode : null;
+        } catch (error) {
+            console.error('Kon invoermethode niet lezen:', error);
+            showToast('Opgeslagen invoermethode kon niet worden gelezen.', 'error');
+            return null;
+        }
+    },
+
+    saveInputMode(name, game, mode) {
+        try {
+            const modes = this.readInputModes();
+            const key = name.trim().toLowerCase();
+            if (!key || !Object.prototype.hasOwnProperty.call(this.INPUT_MODES, game) || !this.INPUT_MODES[game].includes(mode)) {
+                throw new RangeError('Ongeldige invoermethode.');
+            }
+            const existing = modes.find(entry => entry.name === key && entry.game === game);
+            if (existing) existing.mode = mode;
+            else modes.push({ name: key, game, mode });
+            localStorage.setItem(this.INPUT_MODES_KEY, JSON.stringify(modes));
+        } catch (error) {
+            console.error('Kon invoermethode niet opslaan:', error);
+            showToast('Invoermethode kon niet worden opgeslagen.', 'error');
+        }
+    },
 
     getAll() {
         const saved = localStorage.getItem(this.STORAGE_KEY);

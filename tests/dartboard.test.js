@@ -46,12 +46,12 @@ test('dragging selects with fine movement and cancellation does not add a dart',
     const event = (x, y) => ({ isPrimary: true, button: 0, pointerId: 1, clientX: x, clientY: y });
 
     board.start(event(200, 100));
-    board.move(event(230, 100));
-    assert.equal(board.viewBox, '162 52 96 96');
+    board.move(event(230, 130));
+    assert.equal(board.viewBox, '167 67 96 96');
     assert.equal(board.loupe.hidden, false);
-    board.finish(event(230, 100));
-    assert.equal(selected.label, 'T20');
-    assert.deepEqual(selected.coordinates, { x: 210, y: 100 });
+    board.finish(event(230, 130));
+    assert.equal(selected.label, 'S1');
+    assert.deepEqual(selected.coordinates, { x: 215, y: 115 });
     assert.equal(board.loupe.hidden, true);
 
     selected = null;

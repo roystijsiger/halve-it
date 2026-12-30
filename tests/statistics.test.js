@@ -7,7 +7,7 @@ const vm = require('node:vm');
 function createApp() {
     const data = new Map();
     const messages = [];
-    const element = { hidden: false, disabled: false };
+    const element = { hidden: false, disabled: false, classList: { toggle() {} }, setAttribute() {} };
     const context = vm.createContext({
         console: { ...console, error() {} },
         window: { addEventListener() {} },
@@ -21,7 +21,7 @@ function createApp() {
         CheckoutTrainer: class {},
         showToast(message) { messages.push(message); }
     });
-    for (const file of ['statistics.js', 'game.js', 'x01.js', 'app.js']) {
+    for (const file of ['players.js', 'statistics.js', 'game.js', 'x01.js', 'app.js']) {
         vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'www', 'js', file), 'utf8'), context);
     }
     vm.runInContext(`
@@ -100,6 +100,7 @@ test('X01 bewaart totaalinvoer zonder pijlen en registreert alleen werkelijk geb
         x.players = [{ name: 'Ana', remaining: 100 }, { name: 'Bob', remaining: 40 }];
         x.statisticsGameId = 'x01-1';
         x.renderMatch = () => {};
+        x.renderInput = () => {};
         x.inputMode = 'manual';
         x.endTurn(60, false, 40, '');
         x.inputMode = 'keyboard';
@@ -158,6 +159,7 @@ test('X01 bewaart bordlocaties alleen voor werkelijk gebruikte pijlen', () => {
         var x = new X01Game();
         x.players = [{ name: 'Ana', remaining: 40 }, { name: 'Bob', remaining: 100 }];
         x.renderMatch = () => {};
+        x.renderInput = () => {};
         x.inputMode = 'dartboard';
         x.keyboardDarts = [
             { label: 'S20', points: 20, isDouble: false, coordinates: { x: 200, y: 150 } },
@@ -289,6 +291,67 @@ test('Half-It kleurdoelen komen overeen met het getekende bord inclusief bull', 
     assert.equal(app.run("new HalfItGame().checkColorMatch(5, 3, 'green')"), true);
     assert.equal(app.run("new HalfItGame().checkColorMatch(25, 1, 'green')"), true);
     assert.equal(app.run("new HalfItGame().checkColorMatch(25, 2, 'red')"), true);
+});
+
+test('X01 onthoudt per speler de keuze bij beurtwissel, nieuwe leg en nieuw spel', () => {
+    const app = createApp();
+    const result = app.run(`
+        var x = new X01Game();
+        x.players = [
+            { name: 'Ana', remaining: 301, inputMode: 'manual' },
+            { name: 'Bob', remaining: 301, inputMode: 'manual' }
+        ];
+        x.renderInput = () => {};
+        x.renderMatch = () => {};
+        x.selectInputMode('dartboard');
+        x.endTurn(0, false, 301, '');
+        var bobDefault = x.inputMode;
+        x.selectInputMode('keyboard');
+        x.endTurn(0, false, 301, '');
+        var anaAgain = x.inputMode;
+        x.legStarterIndex = 0;
+        x.startLeg();
+        ({
+            bobDefault, anaAgain, nextLeg: x.inputMode,
+            anaSaved: PlayerNames.getInputMode(' ANA ', 'x01'),
+            bobSaved: PlayerNames.getInputMode('Bob', 'x01'),
+            otherGame: PlayerNames.getInputMode('Ana', 'half-it')
+        });
+    `);
+    assert.equal(result.bobDefault, 'manual');
+    assert.equal(result.anaAgain, 'dartboard');
+    assert.equal(result.nextLeg, 'keyboard');
+    assert.equal(result.anaSaved, 'dartboard');
+    assert.equal(result.bobSaved, 'keyboard');
+    assert.equal(result.otherGame, null);
+});
+
+test('Half-It laadt en bewaart de invoermethode onafhankelijk per speler', () => {
+    const app = createApp();
+    const result = app.run(`
+        PlayerNames.saveInputMode('Ana', 'half-it', 'dartboard');
+        game = new HalfItGame();
+        game.initGame(['Ana', 'Bob'], 'easy');
+        showScreen = () => {};
+        updateGameScreen = () => {};
+        startGame();
+        var initial = game.players.map(player => player.inputMode);
+        setHalfItBoardMode = () => {};
+        game.currentPlayerIndex = 1;
+        selectHalfItBoardMode(true);
+        ({ initial, ana: game.players[0].inputMode, bob: PlayerNames.getInputMode('Bob', 'half-it') });
+    `);
+    assert.deepEqual(Array.from(result.initial), ['dartboard', 'buttons']);
+    assert.equal(result.ana, 'dartboard');
+    assert.equal(result.bob, 'dartboard');
+});
+
+test('beschadigde invoervoorkeuren worden niet overschreven en fouten worden gemeld', () => {
+    const app = createApp();
+    app.data.set('halfItPlayerInputModes', '{');
+    app.run("PlayerNames.saveInputMode('Ana', 'x01', 'dartboard')");
+    assert.equal(app.data.get('halfItPlayerInputModes'), '{');
+    assert.equal(app.messages.length, 1);
 });
 
 test('Beschadigde opslag wordt niet overschreven en opslagfouten worden gemeld', () => {
