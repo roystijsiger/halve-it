@@ -2,43 +2,9 @@
 
 let game = null;
 let currentColorSequenceInput = [];
-let savedPlayerNames = [];
 let currentThrows = [null, null, null];
 let currentThrowIndex = 0;
-
-// Load saved player names from localStorage
-function loadSavedNames() {
-    const saved = localStorage.getItem('halfItPlayerNames');
-    console.log('Loading saved names from localStorage:', saved);
-    if (saved) {
-        try {
-            savedPlayerNames = JSON.parse(saved);
-            console.log('Parsed saved names:', savedPlayerNames);
-        } catch (e) {
-            console.error('Error parsing saved names:', e);
-            savedPlayerNames = [];
-        }
-    }
-}
-
-// Save player name to localStorage
-function savePlayerName(name) {
-    if (!name || name.trim() === '') return;
-    
-    const trimmedName = name.trim();
-    
-    // Check if name already exists (case insensitive)
-    const exists = savedPlayerNames.some(n => n.toLowerCase() === trimmedName.toLowerCase());
-    
-    if (!exists) {
-        savedPlayerNames.push(trimmedName);
-        // Keep only last 20 names
-        if (savedPlayerNames.length > 20) {
-            savedPlayerNames = savedPlayerNames.slice(-20);
-        }
-        localStorage.setItem('halfItPlayerNames', JSON.stringify(savedPlayerNames));
-    }
-}
+let halfItStatisticsGameId = null;
 
 // Wacht tot device ready is
 document.addEventListener('deviceready', onDeviceReady, false);
@@ -54,8 +20,14 @@ if (typeof cordova === 'undefined') {
 }
 
 function initApp() {
+    Caller.init();
     game = new HalfItGame();
-    loadSavedNames();
+    const checkoutTrainer = new CheckoutTrainer();
+    checkoutTrainer.init();
+    const x01Game = new X01Game();
+    x01Game.init();
+    const proPractice = new ProPractice();
+    proPractice.init();
     setupEventListeners();
     updatePlayerNameInputs();
 }
@@ -66,6 +38,14 @@ function setupEventListeners() {
     document.getElementById('backToSelectionBtn').addEventListener('click', () => showScreen('gameSelectionScreen'));
     document.getElementById('showHighscoresBtn').addEventListener('click', showHighscores);
     document.getElementById('closeHighscoresBtn').addEventListener('click', closeHighscores);
+    document.getElementById('showStatisticsBtn').addEventListener('click', showStatistics);
+    document.getElementById('closeStatisticsBtn').addEventListener('click', closeStatistics);
+    document.getElementById('statisticsPlayer').addEventListener('change', renderStatistics);
+    document.getElementById('statisticsGame').addEventListener('change', renderStatistics);
+    document.getElementById('resetStatisticsBtn').addEventListener('click', resetStatistics);
+    document.getElementById('statisticsModal').addEventListener('click', event => {
+        if (event.target.id === 'statisticsModal') closeStatistics();
+    });
     
     // Reset buttons
     document.getElementById('resetHighscoresBtn').addEventListener('click', resetHighscores);
@@ -135,53 +115,8 @@ function updatePlayerNameInputs() {
     const container = document.getElementById('playerNameInputs');
     container.innerHTML = '';
     
-    console.log('Updating player inputs, saved names:', savedPlayerNames);
-    
     for (let i = 1; i <= count; i++) {
-        const div = document.createElement('div');
-        div.className = 'player-name-input';
-        
-        // Always show dropdown if there are saved names, otherwise show input
-        if (savedPlayerNames && savedPlayerNames.length > 0) {
-            // Show dropdown with saved names + option for new name
-            let options = '<option value="">-- Kies speler --</option>';
-            savedPlayerNames.forEach(name => {
-                options += `<option value="${name}">${name}</option>`;
-            });
-            options += '<option value="__new__">✚ Nieuwe speler...</option>';
-            
-            div.innerHTML = `
-                <select id="player${i}Select" class="player-select">
-                    ${options}
-                </select>
-                <input type="text" id="player${i}Name" class="player-name-custom" placeholder="Naam van nieuwe speler" style="display: none;">
-            `;
-            
-            // Add event listener for select change
-            setTimeout(() => {
-                const select = document.getElementById(`player${i}Select`);
-                const input = document.getElementById(`player${i}Name`);
-                
-                if (select && input) {
-                    select.addEventListener('change', function() {
-                        if (this.value === '__new__') {
-                            input.style.display = 'block';
-                            input.focus();
-                        } else {
-                            input.style.display = 'none';
-                            input.value = this.value;
-                        }
-                    });
-                }
-            }, 0);
-        } else {
-            // No saved names, show regular input with default value
-            div.innerHTML = `
-                <input type="text" id="player${i}Name" class="player-name-text" placeholder="Speler ${i}" value="Speler ${i}">
-            `;
-        }
-        
-        container.appendChild(div);
+        PlayerNames.renderField(container, 'player', i);
     }
 }
 
@@ -190,24 +125,7 @@ function showMissionPreview() {
     const playerNames = [];
     
     for (let i = 1; i <= count; i++) {
-        let name = '';
-        const select = document.getElementById(`player${i}Select`);
-        const input = document.getElementById(`player${i}Name`);
-        
-        if (select) {
-            if (select.value === '__new__' || select.value === '') {
-                name = input ? input.value.trim() : '';
-                if (!name) name = `Speler ${i}`;
-            } else {
-                name = select.value;
-            }
-        } else if (input) {
-            name = input.value.trim() || `Speler ${i}`;
-        } else {
-            name = `Speler ${i}`;
-        }
-        
-        playerNames.push(name);
+        playerNames.push(PlayerNames.readField('player', i));
     }
     
     const difficulty = document.getElementById('difficulty').value;
@@ -282,15 +200,12 @@ function backToSetup() {
 function startGame() {
     // Game is al geinitialiseerd in showMissionPreview
     // Spelersnamen opslaan
-    const playerNames = game.players.map(p => p.name);
-    playerNames.forEach(name => {
-        if (name && !name.startsWith('Speler ')) {
-            savePlayerName(name);
-        }
-    });
+    PlayerNames.saveAll(game.players.map(p => p.name));
+    halfItStatisticsGameId = Statistics.newGameId();
     
     showScreen('gameScreen');
     updateGameScreen();
+    Caller.start();
 }
 
 function showScreen(screenId) {
@@ -500,6 +415,8 @@ function confirmThrows() {
     const player = game.getCurrentPlayer();
     const round = game.getCurrentRound();
     const oldScore = player.score;
+    const roundNumber = game.currentRoundIndex + 1;
+    const playerIndex = game.currentPlayerIndex;
     
     let lastResult = null;
     let allMisses = true;
@@ -520,6 +437,22 @@ function confirmThrows() {
         player.score = newScore;
         showToast(`❌ Alle worpen gemist! Score gehalveerd: ${oldScore} → ${newScore}`, 'error');
     }
+
+    Statistics.recordVisit({
+        gameId: halfItStatisticsGameId, game: 'half-it', player: player.name, playerIndex, detail: 'darts',
+        round: roundNumber, target: round.type === 'bull' ? 'bull' : round.number,
+        visitPoints: currentThrows.reduce((sum, value) => sum + (round.type === 'bull' ? value : value * round.number), 0),
+        scoreBefore: oldScore, scoreAfter: player.score, outcome: allMisses ? 'halved' : 'scored',
+        darts: currentThrows.map((value, index) => ({
+            position: index + 1,
+            number: value === 0 ? null : (round.type === 'bull' ? 25 : round.number),
+            multiplier: value === 0 ? null : (round.type === 'bull' ? value / 25 : value),
+            points: value === 0 ? null : (round.type === 'bull' ? value : value * round.number),
+            onTarget: value !== 0
+        }))
+    });
+
+    Caller.score(Math.max(0, player.score - oldScore), Boolean(lastResult && lastResult.gameOver));
     
     // Check the result from the last throw
     // processThrow already calls nextPlayer after 3 throws
@@ -1462,6 +1395,9 @@ function processSpecialResult(success) {
     const mission = game.getCurrentSpecialMission();
     const player = game.getCurrentPlayer();
     const oldScore = player.score;
+    const roundNumber = game.currentRoundIndex + 1;
+    const playerIndex = game.currentPlayerIndex;
+    const throws = window.specialThrows || [null, null, null];
     
     // Bij mislukt: halveer score direct en ga door
     if (!success) {
@@ -1469,9 +1405,11 @@ function processSpecialResult(success) {
         player.score = newScore;
         showToast(`❌ Opdracht mislukt! Score gehalveerd: ${oldScore} → ${newScore}`, 'error');
         
+        recordSpecialVisit(player, playerIndex, roundNumber, mission, throws, oldScore, 'halved');
         const result = game.nextPlayer();
+        Caller.score(0, Boolean(result.gameOver));
         if (result.gameOver) {
-            endGame();
+            showResults();
         } else {
             updateGameScreen();
         }
@@ -1479,7 +1417,6 @@ function processSpecialResult(success) {
     }
     
     // Bij succes: check of alle worpen zijn ingevuld
-    const throws = window.specialThrows || [null, null, null];
     if (throws.some(t => t === null)) {
         alert('❌ Vul alle 3 de worpen in!');
         return;
@@ -1487,12 +1424,30 @@ function processSpecialResult(success) {
     
     // Process through game logic (this handles success/fail and calls nextPlayer)
     const result = game.processSpecialMission(throws, mission);
+    recordSpecialVisit(player, playerIndex, roundNumber, mission, throws, oldScore,
+        game.validateSpecialMission(throws, mission).success ? 'scored' : 'halved');
+    Caller.score(Math.max(0, player.score - oldScore), Boolean(result.gameOver));
     
     // Show result and continue
     if (result.gameOver) {
-        endGame();
+        showResults();
     } else {
         updateGameScreen();
+    }
+
+    function recordSpecialVisit(player, playerIndex, round, mission, throws, scoreBefore, outcome) {
+        Statistics.recordVisit({
+            gameId: halfItStatisticsGameId, game: 'half-it', player: player.name, playerIndex,
+            detail: throws.every(Boolean) ? 'darts' : 'partial',
+            round, mission: { ...mission }, target: null,
+            visitPoints: throws.every(Boolean) ? throws.reduce((sum, dart) => sum + dart.points, 0) : null,
+            scoreBefore, scoreAfter: player.score, outcome,
+            darts: throws.map((dart, index) => dart ? {
+                position: index + 1, number: dart.number || null,
+                multiplier: dart.number ? dart.multiplier : null,
+                points: dart.number ? dart.points : null, onTarget: null
+            } : null)
+        });
     }
 }
 
@@ -1731,6 +1686,77 @@ function closeHighscores() {
     document.getElementById('highscoreModal').classList.remove('active');
 }
 
+function showStatistics() {
+    const modal = document.getElementById('statisticsModal');
+    const playerSelect = document.getElementById('statisticsPlayer');
+    playerSelect.replaceChildren();
+    const all = document.createElement('option');
+    all.value = '';
+    all.textContent = 'Alle spelers';
+    playerSelect.appendChild(all);
+    try {
+        const players = [...new Set(Statistics.getVisits().map(visit => visit.player))].sort((a, b) => a.localeCompare(b, 'nl'));
+        players.forEach(player => {
+            const option = document.createElement('option');
+            option.value = player;
+            option.textContent = player;
+            playerSelect.appendChild(option);
+        });
+    } catch (error) {
+        console.error('Kon statistieken niet lezen:', error);
+    }
+    modal.classList.add('active');
+    renderStatistics();
+}
+
+function renderStatistics() {
+    const container = document.getElementById('statisticsSummary');
+    container.replaceChildren();
+    try {
+        const player = document.getElementById('statisticsPlayer').value;
+        const gameType = document.getElementById('statisticsGame').value;
+        const visits = Statistics.getVisits().filter(visit =>
+            (!player || visit.player === player) && (!gameType || visit.game === gameType));
+        if (!visits.length) {
+            container.textContent = 'Nog geen statistieken voor deze selectie.';
+            return;
+        }
+        const summary = Statistics.summarize(visits);
+        const lines = [
+            `Beurten: ${summary.visits}`,
+            `Afzonderlijk geregistreerde pijlen: ${summary.darts}`,
+            `Beurten met ontbrekende pijlgegevens: ${summary.unknownDartVisits}`,
+            `Gemiddeld ingevoerd beurttotaal: ${summary.averageVisit === null ? 'onbekend' : summary.averageVisit.toFixed(1)} (${summary.totalVisits} beurten)`,
+            ...summary.positions.map(({ position, hits, total }) =>
+                `Pijl ${position} op doel: ${total ? `${Math.round(hits / total * 100)}% (${hits}/${total})` : 'onbekend'}`)
+        ];
+        lines.forEach(line => {
+            const paragraph = document.createElement('p');
+            paragraph.textContent = line;
+            container.appendChild(paragraph);
+        });
+    } catch (error) {
+        console.error('Kon statistieken niet lezen:', error);
+        container.textContent = 'Statistieken konden niet worden gelezen. Reset ze alleen als je de gegevens wilt verwijderen.';
+    }
+}
+
+function closeStatistics() {
+    document.getElementById('statisticsModal').classList.remove('active');
+}
+
+function resetStatistics() {
+    if (!confirm('Weet je zeker dat je alle statistieken op dit apparaat wilt verwijderen?')) return;
+    try {
+        localStorage.removeItem(Statistics.STORAGE_KEY);
+        showStatistics();
+        showToast('Statistieken gewist!');
+    } catch (error) {
+        console.error('Kon statistieken niet wissen:', error);
+        showToast('Statistieken konden niet worden gewist.', 'error');
+    }
+}
+
 function resetHighscores() {
     if (confirm('Weet je zeker dat je alle highscores wilt verwijderen?')) {
         localStorage.removeItem('halfItHighscores');
@@ -1740,7 +1766,8 @@ function resetHighscores() {
 
 function resetPlayerNames() {
     if (confirm('Weet je zeker dat je alle opgeslagen spelersnamen wilt verwijderen?')) {
-        localStorage.removeItem('halfItPlayerNames');
+        PlayerNames.reset();
+        updatePlayerNameInputs();
         showToast('Spelersnamen gewist!');
     }
 }

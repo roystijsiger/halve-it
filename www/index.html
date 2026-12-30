@@ -4,7 +4,10 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: https://ssl.gstatic.com 'unsafe-eval' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; media-src *; img-src 'self' data: content:;">
+    <meta name="theme-color" content="#667eea">
     <title>Halve It! Darts</title>
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="apple-touch-icon" href="img/icon-192.png">
     <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -15,11 +18,17 @@
             <p class="subtitle">Kies je speltype</p>
             
             <button class="btn-highscores" id="showHighscoresBtn">🏆 Highscores</button>
+            <button class="btn-highscores" id="showStatisticsBtn">📊 Statistieken</button>
             
-            <div style="display: flex; gap: 10px; justify-content: center; margin: 10px 0;">
+            <div class="selection-actions">
                 <button class="btn-reset" id="resetHighscoresBtn">🗑️ Reset Highscores</button>
                 <button class="btn-reset" id="resetNamesBtn">🗑️ Reset Namen</button>
             </div>
+
+            <label class="caller-setting">
+                <input type="checkbox" id="callerSoundEnabled">
+                Caller-geluid
+            </label>
             
             <div class="game-selection">
                 <button class="game-card" id="selectHalfItBtn">
@@ -28,12 +37,338 @@
                     <p>Verzamel punten in 15 rondes met speciale opdrachten</p>
                 </button>
                 
-                <button class="game-card game-card-disabled">
-                    <div class="game-icon">🔜</div>
-                    <h2>Binnenkort</h2>
-                    <p>Meer spellen komen eraan!</p>
+                <button class="game-card" id="checkoutTrainerBtn">
+                    <div class="game-icon">🎯</div>
+                    <h2>Checkout Trainer</h2>
+                    <p>Leer checkoutroutes en herstellen na een misser</p>
+                </button>
+
+                <button class="game-card" id="x01Btn">
+                    <div class="game-icon">🎯</div>
+                    <h2>X01</h2>
+                    <p>Speel 301 of 501 en finish op een dubbel</p>
+                </button>
+
+                <button class="game-card" id="proPracticeBtn" type="button">
+                    <div class="game-icon">🎯</div>
+                    <h2>Practice like a pro</h2>
+                    <p>Kies een prof en speel een van hun oefeningen</p>
                 </button>
             </div>
+        </div>
+
+        <div id="proPracticeScreen" class="screen checkout-screen">
+            <div class="checkout-header">
+                <button class="btn-back" id="proBackBtn" type="button">← Terug</button>
+            </div>
+            <div class="checkout-title">
+                <p class="checkout-eyebrow">TRAIN ALS EEN PROF</p>
+                <h1>Practice like a pro</h1>
+                <p>Kies een darter en train op jouw niveau.</p>
+            </div>
+            <section id="proSelection">
+                <div id="proCards" class="pro-cards" aria-label="Kies een darter"></div>
+                <p class="pro-order-note">Volgorde op basis van recente Wikipedia-paginabezoeken; populariteit kan veranderen.</p>
+                <details class="pro-photo-credit">
+                    <summary>Fotocredits en licenties</summary>
+                    <div id="proCredits"></div>
+                </details>
+            </section>
+            <section id="proSetup" class="x01-card pro-panel" hidden>
+                <h2 id="proTitle"></h2>
+                <p id="proPlayersLabel" class="pro-badge"></p>
+                <p id="proDescription"></p>
+                <p><a id="proSource" target="_blank" rel="noopener noreferrer">Bron van de oefening</a></p>
+                <p id="proPhotoCredit" class="pro-photo-credit"></p>
+                <div id="proLevelField" hidden>
+                    <label for="proLevel">Niveau</label>
+                    <select id="proLevel"></select>
+                    <p id="proLevelDescription"></p>
+                </div>
+                <div id="proBankerField" hidden>
+                    <label for="proBankerPlayers">Aantal spelers</label>
+                    <select id="proBankerPlayers">
+                        <option value="1">1 speler</option>
+                        <option value="2">2 spelers samen</option>
+                        <option value="3">3 spelers samen</option>
+                    </select>
+                    <label for="proDartLimit">Maximaal aantal pijlen per checkout</label>
+                    <input id="proDartLimit" type="number" min="3" max="99" step="1" value="9" inputmode="numeric" required>
+                </div>
+                <div id="proThresholdField" hidden>
+                    <label for="proThreshold">Minimale score per beurt</label>
+                    <input id="proThreshold" type="number" min="1" max="180" step="1" value="180" inputmode="numeric" required>
+                </div>
+                <div id="proTimerField" hidden>
+                    <label for="proMinutes">Tijdsduur in minuten</label>
+                    <input id="proMinutes" type="number" min="1" max="180" step="1" value="15" inputmode="numeric" required>
+                </div>
+                <div id="proAverageField" hidden>
+                    <label for="proAverage">Jouw gemiddelde per 3 pijlen</label>
+                    <input id="proAverage" type="number" min="1" max="180" step="0.01" value="60" inputmode="decimal" required>
+                    <p id="proLimitPreview"></p>
+                </div>
+                <div id="proBotField" hidden>
+                    <label for="proBotLevel">Botniveau (app-instelling)</label>
+                    <select id="proBotLevel">
+                        <option value="0.25">Recreatief</option>
+                        <option value="0.45" selected>Gevorderd</option>
+                        <option value="0.65">Expert</option>
+                    </select>
+                </div>
+                <div id="proFormatField" hidden>
+                    <label for="proFormat">Wedstrijdvorm</label>
+                    <select id="proFormat">
+                        <option value="3">Best of 3 legs</option>
+                        <option value="5">Best of 5 legs</option>
+                        <option value="7">Best of 7 legs</option>
+                        <option value="11">Best of 11 legs</option>
+                    </select>
+                    <label for="proSets">Sets</label>
+                    <select id="proSets">
+                        <option value="1">Geen sets</option>
+                        <option value="3">Best of 3 sets</option>
+                        <option value="5">Best of 5 sets</option>
+                        <option value="7">Best of 7 sets</option>
+                    </select>
+                </div>
+                <p id="proSetupNote"></p>
+                <button class="btn-primary" id="proStart" type="button">Start oefening</button>
+            </section>
+            <section id="proGame" class="x01-card pro-panel" hidden>
+                <p class="checkout-eyebrow" id="proGameTitle"></p>
+                <h2 id="proTarget"></h2>
+                <p id="proProgress" aria-live="polite"></p>
+                <p id="proMessage" role="status" aria-live="polite"></p>
+                <div id="proInput">
+                    <p>Voer iedere geworpen pijl in:</p>
+                    <div id="proRaceField" hidden>
+                        <label for="proRaceTarget">Dubbel waarop je mikt</label>
+                        <select id="proRaceTarget"></select>
+                    </div>
+                    <div class="x01-key-section"><h4>Singles</h4><div class="x01-key-grid" id="proSingles"></div></div>
+                    <div class="x01-key-section"><h4>Doubles</h4><div class="x01-key-grid" id="proDoubles"></div></div>
+                    <div class="x01-key-section"><h4>Triples</h4><div class="x01-key-grid" id="proTriples"></div></div>
+                    <div class="x01-specials">
+                        <button class="x01-key x01-special" type="button" data-pro-dart data-label="Bull">BULL <small>25</small></button>
+                        <button class="x01-key x01-special bull" type="button" data-pro-dart data-label="DBull">DBULL <small>50</small></button>
+                        <button class="x01-key x01-special miss" type="button" data-pro-dart data-label="Miss">MISS <small>0</small></button>
+                    </div>
+                    <button class="x01-secondary" id="proUndo" type="button">⌫ Laatste pijl wissen</button>
+                </div>
+                <button class="btn-secondary" id="proStop" type="button">Oefening beëindigen</button>
+                <button class="btn-primary" id="proAgain" type="button" hidden>Nieuwe oefening</button>
+            </section>
+        </div>
+
+        <div id="x01Screen" class="screen x01-screen">
+            <div class="x01-topbar">
+                <button class="btn-back" id="x01BackBtn">← Terug</button>
+                <h1>X01</h1>
+            </div>
+
+            <section id="x01Setup" class="x01-setup-panel">
+                <p class="checkout-eyebrow">301 / 501 · DOUBLE OUT</p>
+                <form id="x01SetupForm" class="x01-setup-form">
+                    <label for="x01StartScore">Startscore</label>
+                    <select id="x01StartScore">
+                        <option value="501">501</option>
+                        <option value="301" selected>301</option>
+                    </select>
+                    <label>Wedstrijdvorm</label>
+                    <div class="x01-entry-modes" role="group" aria-label="Wedstrijdvorm">
+                        <button class="x01-entry-mode active" id="x01FormatFirstTo" type="button" aria-pressed="true">First to</button>
+                        <button class="x01-entry-mode" id="x01FormatBestOf" type="button" aria-pressed="false">Best of</button>
+                    </div>
+                    <div class="x01-format-fields">
+                        <div>
+                            <label for="x01Legs">Legs</label>
+                            <select id="x01Legs"></select>
+                        </div>
+                        <div>
+                            <label for="x01Sets">Sets</label>
+                            <select id="x01Sets"></select>
+                        </div>
+                    </div>
+                    <p class="x01-format-summary" id="x01FormatSummary"></p>
+                    <label>Speler links</label>
+                    <div id="x01PlayerField1"></div>
+                    <label>Speler rechts</label>
+                    <div id="x01PlayerField2"></div>
+                    <button class="btn-primary" type="submit">Start X01</button>
+                </form>
+            </section>
+
+            <section id="x01Match" class="x01-match hidden">
+                <div class="x01-match-heading">
+                    <div>
+                        <p class="x01-eyebrow" id="x01MatchFormat">501 · First to 3 legs</p>
+                        <h1><span id="x01MatchProgress">Leg 1</span> <span class="x01-title-note">· Double out</span></h1>
+                    </div>
+                    <span class="x01-turn-pill">AAN DE BEURT <b id="x01TurnName">Speler 1</b></span>
+                </div>
+
+                <div class="x01-scoreboard" aria-label="Tussenstand">
+                    <article class="x01-card x01-player-card" id="x01PlayerCard0">
+                        <div class="x01-card-top">
+                            <span class="x01-caption"><span class="x01-active-dot"></span> LINKS</span>
+                            <span class="x01-pill" id="x01PlayerTally0">Legs 0</span>
+                        </div>
+                        <h2 class="x01-player-name" id="x01PlayerNameDisplay0">Speler 1</h2>
+                        <div class="x01-remaining-score" id="x01PlayerScore0">501</div>
+                        <p class="x01-last-visit" id="x01PlayerVisit0">Nog geen beurt</p>
+                    </article>
+                    <article class="x01-card x01-player-card" id="x01PlayerCard1">
+                        <div class="x01-card-top">
+                            <span class="x01-caption"><span class="x01-active-dot"></span> RECHTS</span>
+                            <span class="x01-pill" id="x01PlayerTally1">Legs 0</span>
+                        </div>
+                        <h2 class="x01-player-name" id="x01PlayerNameDisplay1">Speler 2</h2>
+                        <div class="x01-remaining-score" id="x01PlayerScore1">501</div>
+                        <p class="x01-last-visit" id="x01PlayerVisit1">Nog geen beurt</p>
+                    </article>
+                </div>
+
+                <div class="x01-card x01-checkout" aria-live="polite">
+                    <span class="x01-checkout-label">CHECK-OUT</span>
+                    <div class="x01-checkout-text">
+                        <strong id="x01CheckoutRoute">-</strong>
+                        <span id="x01CheckoutHelp"></span>
+                    </div>
+                </div>
+
+                <section class="x01-card x01-input-panel" id="x01InputPanel">
+                    <div class="x01-input-header">
+                        <div>
+                            <h2>Score invoeren</h2>
+                            <div class="x01-subtle" id="x01InputHint">Vul de totale score van je beurt in</div>
+                        </div>
+                        <div class="x01-segmented" id="x01EntryModes" role="group" aria-label="Invoermethode">
+                            <button class="selected" id="x01ManualMode" type="button" aria-pressed="true">Score typen</button>
+                            <button id="x01KeyboardMode" type="button" aria-pressed="false">Dartkeyboard</button>
+                        </div>
+                    </div>
+
+                    <div class="x01-current-visit">
+                        <div class="x01-visit-main">
+                            <div class="x01-visit-label">HUIDIGE BEURT</div>
+                            <div class="x01-slots" id="x01Slots" hidden>
+                                <button class="x01-slot" data-index="0" type="button">1<span id="x01DartDisplay0">—</span></button>
+                                <button class="x01-slot" data-index="1" type="button">2<span id="x01DartDisplay1">—</span></button>
+                                <button class="x01-slot" data-index="2" type="button">3<span id="x01DartDisplay2">—</span></button>
+                            </div>
+                            <div class="x01-manual-number" id="x01ManualNumber">0</div>
+                        </div>
+                        <div class="x01-visit-total"><span>TOTAAL</span><strong id="x01VisitTotal">0</strong></div>
+                    </div>
+
+                    <div id="x01ManualEntry" class="x01-key-area">
+                        <div class="x01-quick-label">VEELGEBRUIKTE SCORES</div>
+                        <div class="x01-quick" id="x01Quick"></div>
+                        <div class="x01-numeric" id="x01Numeric"></div>
+                    </div>
+
+                    <div id="x01KeyboardEntry" class="x01-key-area" hidden>
+                        <div class="x01-keys-label">
+                            <span><i class="x01-legend single"></i>Single</span>
+                            <span><i class="x01-legend double"></i>Double</span>
+                            <span><i class="x01-legend triple"></i>Triple</span>
+                        </div>
+                        <div class="x01-key-section"><h4>Singles</h4><div class="x01-key-grid" id="x01Singles"></div></div>
+                        <div class="x01-key-section"><h4>Doubles</h4><div class="x01-key-grid" id="x01Doubles"></div></div>
+                        <div class="x01-key-section"><h4>Triples</h4><div class="x01-key-grid" id="x01Triples"></div></div>
+                        <div class="x01-specials">
+                            <button class="x01-key x01-special" type="button" data-x01-dart data-label="Bull" data-points="25" data-double="false">BULL <small>25</small></button>
+                            <button class="x01-key x01-special bull" type="button" data-x01-dart data-label="DBull" data-points="50" data-double="true">DBULL <small>50</small></button>
+                            <button class="x01-key x01-special miss" type="button" data-x01-dart data-label="Miss" data-points="0" data-double="false">MISS <small>0</small></button>
+                        </div>
+                    </div>
+
+                    <div id="x01ManualFinishConfirm" class="x01-manual-confirm" hidden>
+                        <p>Je komt op 0 uit. Was de laatste pijl een dubbel?</p>
+                        <button class="x01-secondary" id="x01ManualFinishNo" type="button">Nee, bust</button>
+                        <button class="x01-submit" id="x01ManualFinishYes" type="button">Ja, finish</button>
+                    </div>
+
+                    <div class="x01-input-footer" id="x01InputFooter">
+                        <button class="x01-secondary" id="x01Clear" type="button" title="Laatste invoer verwijderen">⌫ <span>Wissen</span></button>
+                        <button class="x01-submit" id="x01Submit" type="button" disabled>Verwerk score <span id="x01SubmitValue">0</span></button>
+                    </div>
+                </section>
+
+                <p id="x01Status" class="x01-status" role="status" aria-live="polite"></p>
+
+                <button class="btn-primary x01-next-leg hidden" id="x01NextLeg" type="button">Volgende leg</button>
+                <button class="btn-secondary x01-new-game" id="x01NewGame" type="button">Nieuw X01 spel</button>
+            </section>
+        </div>
+
+        <!-- Checkout Trainer Screen -->
+        <div id="checkoutTrainerScreen" class="screen checkout-screen">
+            <div class="checkout-header">
+                <button class="btn-back" id="checkoutBackBtn">← Terug</button>
+                <div class="checkout-stats" aria-live="polite">
+                    <span><strong id="checkoutCorrectCount">0</strong> goed</span>
+                    <span><strong id="checkoutQuestionCount">0</strong> vragen</span>
+                    <span>reeks <strong id="checkoutStreak">0</strong></span>
+                </div>
+            </div>
+
+            <div class="checkout-title">
+                <p class="checkout-eyebrow">ROUTE TRAINING · DOUBLE OUT</p>
+                <h1>Checkout Trainer</h1>
+                <p>2–170 punten · bedenk je route en leer herstellen na een misser.</p>
+            </div>
+
+            <div class="checkout-mode-selector" role="group" aria-label="Aantal darts">
+                <button class="checkout-mode-button" id="checkoutMode1" type="button" aria-pressed="false">1 dart</button>
+                <button class="checkout-mode-button active" id="checkoutMode2" type="button" aria-pressed="true">2 darts</button>
+                <button class="checkout-mode-button" id="checkoutMode3" type="button" aria-pressed="false">3 darts</button>
+            </div>
+
+            <section class="checkout-question-panel">
+                <p class="checkout-kicker">JE RESTSCORE</p>
+                <h2 id="checkoutScore" class="checkout-score">-</h2>
+                <p class="checkout-prompt">Welke pijlen gooi jij? Vul je route in, van eerste pijl tot finish.</p>
+                <form id="checkoutAnswerForm" class="checkout-answer-form" novalidate>
+                    <label for="checkoutRouteInput">JOUW ROUTE (<span id="checkoutDartsLabel">MAX. 2 DARTS</span>)</label>
+                    <input
+                        id="checkoutRouteInput"
+                        type="text"
+                        placeholder="Kies je pijlen hieronder"
+                        readonly
+                        aria-describedby="checkoutInputHint checkoutInputError"
+                        aria-invalid="false">
+                    <p id="checkoutInputHint" class="checkout-input-hint">Kies je pijlen in volgorde. Bull is 25, DBull is 50.</p>
+                    <p id="checkoutInputError" class="checkout-input-error hidden" aria-live="polite"></p>
+                    <div class="checkout-keyboard x01-key-area" id="checkoutKeyboard">
+                        <div class="x01-key-grid" id="checkoutSingles" aria-label="Singles"></div>
+                        <div class="x01-key-grid" id="checkoutDoubles" aria-label="Doubles"></div>
+                        <div class="x01-key-grid" id="checkoutTriples" aria-label="Triples"></div>
+                        <div class="x01-specials">
+                            <button class="x01-key x01-special" type="button" data-checkout-dart data-label="Bull">BULL <small>25</small></button>
+                            <button class="x01-key x01-special bull" type="button" data-checkout-dart data-label="DBull">DBULL <small>50</small></button>
+                            <button class="x01-key x01-special miss" type="button" data-checkout-dart data-label="Miss">MISS <small>0</small></button>
+                        </div>
+                    </div>
+                    <div class="checkout-actions">
+                        <button class="x01-secondary" id="checkoutClearBtn" type="button" aria-label="Laatste pijl wissen">⌫ Wissen</button>
+                        <button class="btn-primary checkout-answer-submit" id="checkoutSubmitBtn" type="submit">Controleer route</button>
+                    </div>
+                </form>
+                <div id="checkoutFeedback" class="checkout-feedback" aria-live="polite">
+                    <h3 id="checkoutFeedbackTitle"></h3>
+                    <p id="checkoutFeedbackReason"></p>
+                    <div class="checkout-route-insight">
+                        <p class="checkout-insight-label">AANBEVOLEN ROUTE</p>
+                        <p id="checkoutInsightRoute" class="checkout-insight-route"></p>
+                        <p id="checkoutInsightWhy"></p>
+                        <p id="checkoutFallback" class="checkout-fallback"></p>
+                    </div>
+                </div>
+                <button class="btn-primary checkout-next hidden" id="checkoutNextBtn">Volgende vraag</button>
+            </section>
+            <p class="checkout-notation">S = single · D = dubbel · T = triple · Tops = D20</p>
         </div>
 
         <!-- Setup Screen -->
@@ -262,6 +597,28 @@
             </div>
         </div>
 
+        <div id="statisticsModal" class="modal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2>📊 Statistieken</h2>
+                    <button class="btn-close" id="closeStatisticsBtn" aria-label="Sluiten">&times;</button>
+                </div>
+                <div class="modal-body statistics-content">
+                    <label for="statisticsPlayer">Speler</label>
+                    <select id="statisticsPlayer"></select>
+                    <label for="statisticsGame">Spel</label>
+                    <select id="statisticsGame">
+                        <option value="">Alle spellen</option>
+                        <option value="half-it">Half-It</option>
+                        <option value="x01">X01</option>
+                    </select>
+                    <div id="statisticsSummary" aria-live="polite"></div>
+                    <p class="statistics-note">Statistieken worden vanaf nu op dit apparaat bewaard en zijn gekoppeld aan de ingevoerde spelersnaam. Bij een beurttotaal zijn de pijlen onbekend. Doelpercentages tellen alleen pijlen met een bekend doel. Het gemiddelde gebruikt het ingevoerde totaal vóór halvering of bust; een gemist Half-It-doel telt daarin als 0.</p>
+                    <button class="btn-reset" id="resetStatisticsBtn" type="button">🗑️ Reset statistieken</button>
+                </div>
+            </div>
+        </div>
+
         <!-- Results Screen -->
         <div id="resultsScreen" class="screen">
             <h1>🏆 Spel Afgelopen!</h1>
@@ -271,7 +628,16 @@
     </div>
 
     <script src="cordova.js"></script>
+    <script src="js/caller.js"></script>
+    <script src="js/players.js"></script>
+    <script src="js/statistics.js"></script>
     <script src="js/game.js"></script>
+    <script src="js/dart-keyboard.js"></script>
+    <script src="js/checkout-engine.js"></script>
+    <script src="js/checkout.js"></script>
+    <script src="js/x01.js"></script>
+    <script src="js/pro-practice.js"></script>
     <script src="js/app.js"></script>
+    <script src="js/pwa.js"></script>
 </body>
 </html>

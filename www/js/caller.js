@@ -1,0 +1,58 @@
+const Caller = {
+    storageKey: 'callerSoundEnabled',
+    enabled: true,
+    audio: null,
+
+    init() {
+        const toggle = document.getElementById('callerSoundEnabled');
+        this.enabled = localStorage.getItem(this.storageKey) !== 'false';
+        toggle.checked = this.enabled;
+        toggle.addEventListener('change', () => {
+            this.enabled = toggle.checked;
+            localStorage.setItem(this.storageKey, String(this.enabled));
+            if (!this.enabled) this.stop();
+        });
+    },
+
+    stop() {
+        if (this.audio) {
+            this.audio.pause();
+            this.audio = null;
+        }
+    },
+
+    play(files) {
+        this.stop();
+        if (!this.enabled || files.length === 0) return;
+
+        const audio = new Audio();
+        this.audio = audio;
+        let index = 0;
+        const playNext = () => {
+            if (this.audio !== audio) return;
+            if (index >= files.length) {
+                this.audio = null;
+                return;
+            }
+            audio.src = `audio/callers/default/${files[index++]}.mp3`;
+            const playback = audio.play();
+            if (playback) {
+                playback.catch(error => console.error('Caller-geluid afspelen mislukt:', error));
+            }
+        };
+        audio.addEventListener('ended', playNext);
+        audio.addEventListener('error', () => console.error('Caller-geluid laden mislukt:', audio.src));
+        playNext();
+    },
+
+    start(score) {
+        this.play(score === undefined ? ['gameon'] : ['gameon', String(score)]);
+    },
+
+    score(points, winner = false) {
+        if (!Number.isInteger(points) || points < 0 || points > 180) {
+            throw new RangeError('Caller-score moet een geheel getal van 0 t/m 180 zijn.');
+        }
+        this.play(winner ? [String(points), 'gewonnen'] : [String(points)]);
+    }
+};
