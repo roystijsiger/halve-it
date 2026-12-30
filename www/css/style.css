@@ -2851,3 +2851,9 @@ select:focus-visible {
         font-size: 11px;
     }
 }
+
+@media (max-width: 800px) and (max-height: 680px) {
+    #x01Board .x01-key {
+        height: 32px;
+    }
+}
