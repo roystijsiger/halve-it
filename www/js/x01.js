@@ -89,9 +89,14 @@ class X01Game {
         });
     }
 
-    // Toetsvolgorde: Singles (1-20) → Doubles → Triples → Bull / DBull / Miss.
+    // Toetsvolgorde in rijen van 10: 1-10, D1-D10, T1-T10, 11-20, D11-D20, T11-T20.
     buildDartKeys() {
-        DartKeyboard.build({ singles: 'x01Singles', doubles: 'x01Doubles', triples: 'x01Triples' }, 'data-x01-dart');
+        DartKeyboard.build({ singles: 'x01Board', doubles: 'x01Board', triples: 'x01Board' }, 'data-x01-dart');
+        const board = document.getElementById('x01Board');
+        const keys = Array.from(board.children);
+        [0, 10].forEach(start => [0, 20, 40].forEach(segment => {
+            keys.slice(segment + start, segment + start + 10).forEach(key => board.appendChild(key));
+        }));
         document.querySelectorAll('[data-x01-dart]').forEach(button => {
             button.addEventListener('click', () => this.selectKeyboardDart(button));
         });
@@ -609,6 +614,7 @@ class X01Game {
             document.getElementById(`x01PlayerNameDisplay${index}`).textContent = player.name;
             document.getElementById(`x01PlayerTally${index}`).textContent = this.describeTally(player);
             document.getElementById(`x01PlayerScore${index}`).textContent = player.remaining;
+            this.renderCheckout(index, player.remaining);
             const visit = document.getElementById(`x01PlayerVisit${index}`);
             visit.textContent = player.lastVisit || '';
             visit.hidden = !player.lastVisit;
@@ -618,43 +624,21 @@ class X01Game {
             );
         });
 
-        const currentPlayer = this.players[this.currentPlayerIndex];
-        const checkout = document.getElementById('x01Checkout');
-        const activeCard = document.getElementById(`x01PlayerCard${this.currentPlayerIndex}`);
-        activeCard.insertBefore(checkout, activeCard.querySelector('.x01-last-visit'));
         document.getElementById('x01MatchProgress').textContent = this.describeProgress();
         document.getElementById('x01Status').textContent = this.statusMessage;
         const status = document.getElementById('x01Status');
         status.classList.remove('error', 'success', 'warning');
         if (this.statusType) status.classList.add(this.statusType);
 
-        this.renderCheckout(currentPlayer.remaining);
         document.getElementById('x01InputPanel').hidden = this.isLocked;
         document.getElementById('x01NextLeg').classList.toggle('hidden', !this.legFinished || this.finished);
         document.getElementById('x01NewGame').classList.toggle('hidden', !this.finished);
         this.renderInput();
     }
 
-    renderCheckout(score) {
-        const checkout = document.getElementById('x01Checkout');
+    renderCheckout(index, score) {
         const route = score >= 2 && score <= 170 ? CheckoutEngine.getRecommendedCheckout(score, 3) : null;
-        const routeTitle = document.getElementById('x01CheckoutRoute');
-        const help = document.getElementById('x01CheckoutHelp');
-        checkout.hidden = score > 170;
-
-        if (score === 0) {
-            routeTitle.textContent = this.finished ? 'Wedstrijd gewonnen' : 'Leg gewonnen';
-            help.textContent = 'De finish is bevestigd op een dubbel.';
-        } else if (score > 170) {
-            routeTitle.textContent = 'Nog geen checkout';
-            help.textContent = 'De hoogste finish met 3 darts is 170.';
-        } else if (route) {
-            routeTitle.textContent = CheckoutEngine.formatRoute(route);
-            help.textContent = 'Voorbeeldroute · double out';
-        } else {
-            routeTitle.textContent = 'Geen checkout mogelijk';
-            help.textContent = `Er is geen double-out met 3 darts vanaf ${score}.`;
-        }
+        document.getElementById(`x01Checkout${index}`).textContent = route ? route.map(dart => dart.label).join(' → ') : '';
     }
 }
 

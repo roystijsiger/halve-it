@@ -692,37 +692,21 @@ h3 {
 }
 
 .x01-checkout {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 8px 12px;
-}
-
-.x01-checkout-label {
+    min-height: 24px;
+    margin-top: 4px;
+    padding: 3px 4px;
     color: var(--lime);
-    font-size: 11px;
+    background: var(--input);
+    border-radius: 6px;
+    font-size: 13px;
     font-weight: 750;
-    letter-spacing: 1.05px;
-    white-space: nowrap;
+    line-height: 18px;
+    text-align: center;
 }
 
-.x01-checkout-text {
-    min-width: 0;
-    text-align: right;
-}
-
-.x01-checkout-text strong {
-    display: inline;
-    margin-right: 6px;
-    font-size: 17px;
-    font-weight: 800;
-    letter-spacing: -0.3px;
-}
-
-.x01-checkout-text span {
-    color: #a7b3a5;
-    font-size: 12px;
+/* Houdt de hoogte vast, zodat de toetsen niet verspringen. */
+.x01-checkout:empty {
+    visibility: hidden;
 }
 
 .x01-input-panel {
@@ -888,30 +872,6 @@ h3 {
     gap: 8px;
 }
 
-.x01-keys-label {
-    display: flex;
-    justify-content: flex-end;
-    gap: 17px;
-    color: #adb9ab;
-    font-size: 11px;
-}
-
-.x01-keys-label span {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-}
-
-.x01-legend {
-    width: 7px;
-    height: 7px;
-    border-radius: 2px;
-}
-
-.x01-legend.single { background: #89978c; }
-.x01-legend.double { background: #78bb73; }
-.x01-legend.triple { background: #dca96c; }
-
 .x01-key-section h4 {
     margin: 0 0 5px;
     color: #a7b3a5;
@@ -952,6 +912,11 @@ h3 {
     color: var(--orange);
     background: #3c3528;
     border-color: #5a4932;
+}
+
+/* Ruimte tussen het blok 1-10 en het blok 11-20. */
+#x01Board .x01-key:nth-child(n+31):nth-child(-n+40) {
+    margin-top: 4px;
 }
 
 .x01-key:hover:not(:disabled) {
@@ -2483,26 +2448,6 @@ select:focus-visible {
         font-size: 11px;
     }
 
-    .x01-checkout {
-        align-items: center;
-        gap: 8px;
-        padding: 7px 10px;
-    }
-
-    .x01-checkout-text {
-        text-align: right;
-    }
-
-    .x01-checkout-text strong {
-        display: inline;
-        margin-right: 6px;
-        font-size: 14px;
-    }
-
-    .x01-checkout-text span {
-        display: none;
-    }
-
     .x01-input-panel {
         gap: 7px;
         padding: 10px;
@@ -2818,30 +2763,8 @@ select:focus-visible {
     }
 
     .x01-checkout {
-        gap: 6px;
         margin-top: 3px;
-        padding: 3px 6px;
-        background: var(--input);
-        border: 0;
-        border-radius: 6px;
-    }
-
-    .x01-checkout-label {
-        font-size: 8px;
-        letter-spacing: 0.5px;
-    }
-
-    .x01-checkout-text {
-        text-align: right;
-    }
-
-    .x01-checkout-text strong {
-        margin: 0;
         font-size: 12px;
-    }
-
-    .x01-checkout-text span {
-        display: none;
     }
 
     .x01-input-panel {

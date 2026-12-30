@@ -1,4 +1,4 @@
-const CACHE_NAME = 'halfit-pwa-v1';
+const CACHE_NAME = 'halfit-pwa-v2';
 const APP_SHELL = [
     './',
     'index.html',
@@ -40,7 +40,8 @@ self.addEventListener('fetch', event => {
 
     event.respondWith((async () => {
         try {
-            const response = await fetch(event.request);
+            // Altijd hervalideren, anders mengt de browsercache nieuwe HTML met oude CSS/JS.
+            const response = await fetch(event.request, { cache: 'no-cache' });
             if (response.ok && response.status !== 206) {
                 event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.put(event.request, response.clone())).catch(error => {
                     console.error('Unable to cache resource:', error);

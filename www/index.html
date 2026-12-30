@@ -215,13 +215,7 @@
                         </div>
                         <h2 class="x01-player-name" id="x01PlayerNameDisplay0">Speler 1</h2>
                         <div class="x01-remaining-score" id="x01PlayerScore0">501</div>
-                        <div class="x01-card x01-checkout" id="x01Checkout" aria-live="polite" hidden>
-                            <span class="x01-checkout-label">CHECKOUT</span>
-                            <div class="x01-checkout-text">
-                                <strong id="x01CheckoutRoute">-</strong>
-                                <span id="x01CheckoutHelp"></span>
-                            </div>
-                        </div>
+                        <div class="x01-checkout" id="x01Checkout0" aria-label="Checkout" aria-live="polite"></div>
                         <p class="x01-last-visit" id="x01PlayerVisit0">Nog geen beurt</p>
                     </article>
                     <article class="x01-card x01-player-card" id="x01PlayerCard1">
@@ -231,6 +225,7 @@
                         </div>
                         <h2 class="x01-player-name" id="x01PlayerNameDisplay1">Speler 2</h2>
                         <div class="x01-remaining-score" id="x01PlayerScore1">501</div>
+                        <div class="x01-checkout" id="x01Checkout1" aria-label="Checkout" aria-live="polite"></div>
                         <p class="x01-last-visit" id="x01PlayerVisit1">Nog geen beurt</p>
                     </article>
                 </div>
@@ -266,14 +261,7 @@
                     </div>
 
                     <div id="x01KeyboardEntry" class="x01-key-area" hidden>
-                        <div class="x01-keys-label">
-                            <span><i class="x01-legend single"></i>Single</span>
-                            <span><i class="x01-legend double"></i>Double</span>
-                            <span><i class="x01-legend triple"></i>Triple</span>
-                        </div>
-                        <div class="x01-key-section"><h4>Singles</h4><div class="x01-key-grid" id="x01Singles"></div></div>
-                        <div class="x01-key-section"><h4>Doubles</h4><div class="x01-key-grid" id="x01Doubles"></div></div>
-                        <div class="x01-key-section"><h4>Triples</h4><div class="x01-key-grid" id="x01Triples"></div></div>
+                        <div class="x01-key-grid" id="x01Board"></div>
                         <div class="x01-specials">
                             <button class="x01-key x01-special" type="button" data-x01-dart data-label="Bull" data-points="25" data-double="false">BULL <small>25</small></button>
                             <button class="x01-key x01-special bull" type="button" data-x01-dart data-label="DBull" data-points="50" data-double="true">DBULL <small>50</small></button>
