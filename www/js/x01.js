@@ -205,7 +205,7 @@ class X01Game {
             return `${modeLabel} ${legs}`;
         }
         const legsMode = format.mode === 'bestOf' ? 'best of ' : '';
-        return `${modeLabel} ${format.sets} sets · ${legsMode}${legs} per set`;
+        return `${modeLabel} ${format.sets} sets · ${legsMode}${format.legs} legs/set`;
     }
 
     updateFormatSummary() {
@@ -619,6 +619,9 @@ class X01Game {
         });
 
         const currentPlayer = this.players[this.currentPlayerIndex];
+        const checkout = document.getElementById('x01Checkout');
+        const activeCard = document.getElementById(`x01PlayerCard${this.currentPlayerIndex}`);
+        activeCard.insertBefore(checkout, activeCard.querySelector('.x01-last-visit'));
         document.getElementById('x01MatchProgress').textContent = this.describeProgress();
         document.getElementById('x01Status').textContent = this.statusMessage;
         const status = document.getElementById('x01Status');
@@ -633,9 +636,11 @@ class X01Game {
     }
 
     renderCheckout(score) {
+        const checkout = document.getElementById('x01Checkout');
         const route = score >= 2 && score <= 170 ? CheckoutEngine.getRecommendedCheckout(score, 3) : null;
         const routeTitle = document.getElementById('x01CheckoutRoute');
         const help = document.getElementById('x01CheckoutHelp');
+        checkout.hidden = score > 170;
 
         if (score === 0) {
             routeTitle.textContent = this.finished ? 'Wedstrijd gewonnen' : 'Leg gewonnen';

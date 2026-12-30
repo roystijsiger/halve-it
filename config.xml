@@ -34,7 +34,7 @@
         
         <!-- Android 12+ Splash Screen -->
         <preference name="AndroidWindowSplashScreenAnimatedIcon" value="res/screen/android/splash.png" />
-        <preference name="AndroidWindowSplashScreenBackground" value="#667eea" />
+        <preference name="AndroidWindowSplashScreenBackground" value="#101411" />
     </platform>
     
     <!-- iOS Icons -->

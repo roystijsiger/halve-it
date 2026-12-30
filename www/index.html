@@ -1,10 +1,10 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html>
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: https://ssl.gstatic.com 'unsafe-eval' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; media-src *; img-src 'self' data: content:;">
-    <meta name="theme-color" content="#667eea">
+    <meta name="theme-color" content="#101411">
     <title>Halve It! Darts</title>
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="apple-touch-icon" href="img/icon-192.png">
@@ -215,6 +215,13 @@
                         </div>
                         <h2 class="x01-player-name" id="x01PlayerNameDisplay0">Speler 1</h2>
                         <div class="x01-remaining-score" id="x01PlayerScore0">501</div>
+                        <div class="x01-card x01-checkout" id="x01Checkout" aria-live="polite" hidden>
+                            <span class="x01-checkout-label">CHECKOUT</span>
+                            <div class="x01-checkout-text">
+                                <strong id="x01CheckoutRoute">-</strong>
+                                <span id="x01CheckoutHelp"></span>
+                            </div>
+                        </div>
                         <p class="x01-last-visit" id="x01PlayerVisit0">Nog geen beurt</p>
                     </article>
                     <article class="x01-card x01-player-card" id="x01PlayerCard1">
@@ -237,14 +244,6 @@
                         <div class="x01-segmented" id="x01EntryModes" role="group" aria-label="Invoermethode">
                             <button class="selected" id="x01ManualMode" type="button" aria-pressed="true">Score typen</button>
                             <button id="x01KeyboardMode" type="button" aria-pressed="false">Dartkeyboard</button>
-                        </div>
-                    </div>
-
-                    <div class="x01-card x01-checkout" aria-live="polite">
-                        <span class="x01-checkout-label">CHECKOUT</span>
-                        <div class="x01-checkout-text">
-                            <strong id="x01CheckoutRoute">-</strong>
-                            <span id="x01CheckoutHelp"></span>
                         </div>
                     </div>
 

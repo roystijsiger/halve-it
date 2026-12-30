@@ -2727,3 +2727,204 @@ select:focus-visible {
         height: 36px;
     }
 }
+
+@media (max-width: 800px) {
+    .x01-match {
+        gap: 6px;
+    }
+
+    .x01-topbar {
+        justify-content: flex-start;
+        margin-bottom: 3px;
+    }
+
+    .x01-topbar .btn-back {
+        min-height: 34px;
+        padding: 6px 10px;
+        font-size: 13px;
+    }
+
+    .x01-screen.match-active .x01-topbar h1 {
+        display: none;
+    }
+
+    .x01-match-heading,
+    .x01-match-heading > div {
+        width: 100%;
+    }
+
+    .x01-match-heading > div {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+    }
+
+    .x01-eyebrow {
+        margin: 0;
+        font-size: 10px;
+        letter-spacing: 0.6px;
+        white-space: normal;
+    }
+
+    .x01-match-heading h1 {
+        flex-shrink: 0;
+        font-size: 15px;
+        line-height: 1.2;
+        white-space: nowrap;
+    }
+
+    .x01-scoreboard {
+        gap: 7px;
+    }
+
+    .x01-player-card {
+        padding: 8px 10px 7px;
+    }
+
+    .x01-card-top {
+        gap: 5px;
+    }
+
+    .x01-caption,
+    .x01-pill {
+        font-size: 9px;
+    }
+
+    .x01-caption {
+        letter-spacing: 0.4px;
+    }
+
+    .x01-pill {
+        padding: 3px 5px;
+        letter-spacing: 0;
+    }
+
+    .x01-player-name {
+        margin: 4px 0 0;
+        font-size: 15px;
+    }
+
+    .x01-remaining-score {
+        font-size: clamp(36px, 7vw, 48px);
+        letter-spacing: -2px;
+        line-height: 1;
+    }
+
+    .x01-last-visit {
+        min-height: 0;
+        margin-top: 3px;
+        font-size: 10px;
+    }
+
+    .x01-checkout {
+        gap: 6px;
+        margin-top: 3px;
+        padding: 3px 6px;
+        background: var(--input);
+        border: 0;
+        border-radius: 6px;
+    }
+
+    .x01-checkout-label {
+        font-size: 8px;
+        letter-spacing: 0.5px;
+    }
+
+    .x01-checkout-text {
+        text-align: right;
+    }
+
+    .x01-checkout-text strong {
+        margin: 0;
+        font-size: 12px;
+    }
+
+    .x01-checkout-text span {
+        display: none;
+    }
+
+    .x01-input-panel {
+        gap: 5px;
+        padding: 0;
+        background: transparent;
+        border: 0;
+    }
+
+    .x01-input-header {
+        gap: 8px;
+    }
+
+    .x01-input-header h2 {
+        font-size: 15px;
+    }
+
+    .x01-input-header .x01-subtle,
+    .x01-quick-label,
+    .x01-quick {
+        display: none;
+    }
+
+    .x01-segmented {
+        gap: 1px;
+        padding: 2px;
+        border-radius: 8px;
+    }
+
+    .x01-segmented button {
+        padding: 4px 8px;
+        font-size: 10px;
+    }
+
+    .x01-current-visit {
+        min-height: 44px;
+        padding: 4px 10px;
+        border-radius: 8px;
+    }
+
+    .x01-manual-number {
+        font-size: 27px;
+    }
+
+    .x01-visit-total {
+        min-width: 52px;
+        padding-left: 7px;
+    }
+
+    .x01-visit-total > span {
+        font-size: 9px;
+    }
+
+    .x01-visit-total strong {
+        font-size: 27px;
+    }
+
+    .x01-key-area {
+        gap: 4px;
+    }
+
+    .x01-numeric {
+        gap: 4px;
+    }
+
+    .x01-numeric button {
+        height: 46px;
+        border-radius: 7px;
+        font-size: 21px;
+    }
+
+    .x01-input-footer {
+        gap: 5px;
+    }
+
+    .x01-secondary,
+    .x01-submit {
+        min-height: 38px;
+        padding: 7px 10px;
+        font-size: 13px;
+    }
+
+    .x01-status {
+        font-size: 11px;
+    }
+}
