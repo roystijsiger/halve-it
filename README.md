@@ -88,8 +88,9 @@ worden geen score of ontbrekende pijlen verzonnen.
 
 Als een finishdubbel tijdens een menselijke X01-beurt mogelijk was, vraagt
 DartLab hoeveel pijlen daarop zijn gegooid, ook bij bust. Bij een finish via
-totaalinvoer vraagt de app ook hoeveel pijlen de beurt duurde. Je kunt beide
-vragen overslaan; onbekend is niet hetzelfde als nul. DartLab leidt het mikpunt
+totaalinvoer leidt de app het totale pijlaantal waar mogelijk af; alleen als
+meerdere aantallen mogelijk zijn volgt een extra vraag. Je kunt de vragen
+overslaan; onbekend is niet hetzelfde als nul. DartLab leidt het mikpunt
 niet af uit de geraakte vakken. Bij Statistieken is het X01-checkoutpercentage
 het aantal finishes gedeeld door de bekende finishdubbelpogingen. Overgeslagen
 beurten en oude gegevens zonder deze registratie tellen niet mee. Bot- en

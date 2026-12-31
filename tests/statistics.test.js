@@ -242,11 +242,12 @@ test('X01 bewaart een checkout met minder dan drie pijlen als volledige pijlgege
         x.inputMode = 'keyboard';
         x.keyboardDarts = [{ label: 'D20', points: 40, isDouble: true }, null, null];
         x.submitKeyboardVisit();
-        x.answerCheckoutQuestion('skip');
     `);
     const visit = app.run('Statistics.getVisits()[0]');
+    assert.equal(app.run('x.pendingCheckout'), null);
     assert.equal(visit.outcome, 'checkout');
     assert.equal(visit.darts.length, 1);
+    assert.equal(visit.checkoutAttempts, 1);
     assert.equal(visit.scoreAfter, 0);
     assert.equal(app.run('Statistics.summarize(Statistics.getVisits()).unknownDartVisits'), 0);
 });
@@ -273,7 +274,7 @@ test('X01 bewaart bordlocaties alleen voor werkelijk gebruikte pijlen', () => {
     assert.deepEqual({ ...visit.darts[1].coordinates }, { x: 200, y: 100 });
 });
 
-test('X01 vraagt bij totaalinvoer de gebruikte pijlen en finishdubbelpogingen zonder dubbele verwerking', () => {
+test('X01 vraagt alleen naar het totale pijlaantal als dubbelpogingen dat niet bepalen', () => {
     const app = createApp();
     app.run(`
         var x = new X01Game();
@@ -286,17 +287,95 @@ test('X01 vraagt bij totaalinvoer de gebruikte pijlen en finishdubbelpogingen zo
         x.submitManualScore();
         x.confirmManualFinish(true);
     `);
-    assert.equal(app.run('x.pendingCheckout.stage'), 'darts');
-    app.run(`x.answerCheckoutQuestion('3'); x.answerCheckoutQuestion('0');`);
     assert.equal(app.run('x.pendingCheckout.stage'), 'attempts');
+    app.run(`x.answerCheckoutQuestion('0');`);
     assert.equal(app.run('Statistics.getVisits().length'), 0);
-    app.run(`x.answerCheckoutQuestion('2'); x.answerCheckoutQuestion('2');`);
+    app.run(`x.answerCheckoutQuestion('2');`);
+    assert.equal(app.run('x.pendingCheckout.stage'), 'darts');
+    assert.deepEqual(Array.from(app.run(`X01Game.possibleCheckoutDartCounts(40, 2)`)), [2, 3]);
+    app.run(`x.answerCheckoutQuestion('1');`);
+    assert.equal(app.run('Statistics.getVisits().length'), 0);
+    app.run(`x.answerCheckoutQuestion('3'); x.answerCheckoutQuestion('2');`);
     const visit = app.run('Statistics.getVisits()[0]');
     assert.equal(visit.dartsThrown, 3);
     assert.equal(visit.checkoutAttempts, 2);
     assert.equal(visit.checkoutOpportunity, true);
     assert.equal(app.run('Statistics.getVisits().length'), 1);
     assert.equal(app.run('Statistics.summarize(Statistics.getVisits()).checkout.attempts'), 2);
+});
+
+test('X01 leidt totaal en dubbelpogingen alleen af als ze eenduidig zijn', () => {
+    const app = createApp();
+    app.run(`
+        var x = new X01Game();
+        x.players = [{name:'Ana', remaining:60, legs:0, sets:0}, {name:'Bob', remaining:100, legs:0, sets:0}];
+        x.renderMatch = () => {}; x.renderInput = () => {}; x.persistCompletedLeg = () => {};
+        x.careerMatch = {matchId:'career'};
+        x.players[0].careerStats = {points:0, darts:0, complete:true};
+        x.manualScore = '60'; x.submitManualScore(); x.confirmManualFinish(true);
+    `);
+    assert.equal(app.run('x.pendingCheckout.stage'), 'attempts');
+    app.run(`x.answerCheckoutQuestion('2');`);
+    assert.equal(app.run('x.pendingCheckout'), null);
+    assert.equal(app.run('Statistics.getVisits()[0].dartsThrown'), 3);
+    assert.equal(app.run('Statistics.getVisits()[0].checkoutAttempts'), 2);
+    assert.equal(app.run('x.players[0].careerStats.darts'), 3);
+
+    app.run(`
+        var y = new X01Game();
+        y.players = [{name:'Ana', remaining:170, legs:0, sets:0}, {name:'Bob', remaining:100, legs:0, sets:0}];
+        y.renderMatch = () => {}; y.renderInput = () => {}; y.persistCompletedLeg = () => {};
+        y.manualScore = '170'; y.submitManualScore(); y.confirmManualFinish(true);
+    `);
+    assert.equal(app.run('y.pendingCheckout'), null);
+    assert.equal(app.run('Statistics.getVisits()[1].dartsThrown'), 3);
+    assert.equal(app.run('Statistics.getVisits()[1].checkoutAttempts'), 1);
+});
+
+test('X01 bewaart onbekende antwoorden en hervat een openstaande totaalvraag', () => {
+    const app = createApp();
+    app.run(`
+        var x = new X01Game();
+        x.players = [{name:'Ana', remaining:40, legs:0, sets:0}, {name:'Bob', remaining:100, legs:0, sets:0}];
+        x.startingScore = 301; x.statisticsGameId = 'resume-finish';
+        x.renderMatch = () => {}; x.renderInput = () => {}; x.persistCompletedLeg = () => {};
+        x.manualScore = '40'; x.submitManualScore(); x.confirmManualFinish(true);
+        x.answerCheckoutQuestion('skip');
+        var state = JSON.parse(JSON.stringify(x.checkpointState()));
+        var y = new X01Game();
+        y.renderMatch = () => {}; y.renderInput = () => {}; y.showScreen = () => {};
+        y.setInputMode = () => {}; y.scheduleOpponentTurn = () => {}; y.persistCompletedLeg = () => {};
+        y.resume({id:'resume-finish'}, {state});
+    `);
+    assert.equal(app.run('y.pendingCheckout.stage'), 'darts');
+    assert.equal(app.run('y.pendingCheckout.attempts'), null);
+    app.run(`y.answerCheckoutQuestion('2'); y.answerCheckoutQuestion('2');`);
+    const visit = app.run('Statistics.getVisits()[0]');
+    assert.equal(visit.dartsThrown, 2);
+    assert.equal(visit.checkoutAttempts, null);
+    assert.equal(app.run('Statistics.getVisits().length'), 1);
+});
+
+test('X01 blijft oudere checkpoints met de oorspronkelijke vraagvolgorde verwerken', () => {
+    const app = createApp();
+    app.run(`
+        var x = new X01Game();
+        x.players = [{name:'Ana', remaining:40, legs:0, sets:0}, {name:'Bob', remaining:100, legs:0, sets:0}];
+        x.startingScore = 301; x.statisticsGameId = 'legacy-finish';
+        x.renderMatch = () => {}; x.renderInput = () => {}; x.persistCompletedLeg = () => {};
+        x.pendingCheckout = {stage:'darts', points:40, outcome:'checkout', remaining:0,
+            message:'', dartsUsed:null, maxAttempts:3, visitId:'legacy-visit'};
+        var state = JSON.parse(JSON.stringify(x.checkpointState()));
+        var y = new X01Game();
+        y.renderMatch = () => {}; y.renderInput = () => {}; y.showScreen = () => {};
+        y.setInputMode = () => {}; y.scheduleOpponentTurn = () => {}; y.persistCompletedLeg = () => {};
+        y.resume({id:'legacy-finish'}, {state});
+        y.answerCheckoutQuestion('2');
+    `);
+    assert.equal(app.run('y.pendingCheckout.stage'), 'attempts');
+    app.run(`y.answerCheckoutQuestion('1');`);
+    assert.equal(app.run('Statistics.getVisits()[0].dartsThrown'), 2);
+    assert.equal(app.run('Statistics.getVisits()[0].checkoutAttempts'), 1);
 });
 
 test('X01 respecteert echte pijlvolgorde, bull en mogelijke aantallen', () => {

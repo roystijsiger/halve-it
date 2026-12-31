@@ -228,6 +228,12 @@ class X01Game {
             (pending.remaining !== 0 || pending.points !== player.remaining)) return false;
         if (pending.stage === 'darts' &&
             (state.inputMode !== 'manual' || pending.outcome !== 'checkout' || pending.dartsUsed !== null)) return false;
+        if (pending.countMode !== undefined && (pending.countMode !== 'attempts-first' ||
+            state.inputMode !== 'manual' || pending.outcome !== 'checkout' ||
+            (pending.stage === 'attempts' && pending.dartsUsed !== null) ||
+            (pending.stage === 'darts' && (!Object.prototype.hasOwnProperty.call(pending, 'attempts') ||
+                (pending.attempts !== null && (!Number.isInteger(pending.attempts) ||
+                    pending.attempts < 1 || pending.attempts > pending.maxAttempts)))))) return false;
         if (pending.dartsUsed !== null &&
             (state.inputMode !== 'manual' || pending.outcome !== 'checkout' ||
                 !Number.isInteger(pending.dartsUsed) || pending.dartsUsed < 1 || pending.dartsUsed > 3 ||
@@ -1095,23 +1101,45 @@ class X01Game {
         return Math.max(0, search(start, 0, 0, 0));
     }
 
+    static possibleCheckoutDartCounts(points, attempts) {
+        const routes = CheckoutEngine.getAllValidCheckouts(points, 3);
+        return [1, 2, 3].filter(count => routes.some(route => route.length === count) &&
+            (attempts === null ||
+                X01Game.possibleCheckoutAttempts(points, 'checkout', points, [], count) >= attempts));
+    }
+
+    completeManualCheckoutAttempts(pending, attempts) {
+        const counts = X01Game.possibleCheckoutDartCounts(pending.points, attempts);
+        if (!counts.length) return;
+        if (counts.length === 1) {
+            this.pendingCheckout = null;
+            this.completePreparedVisit({ ...pending, dartsUsed: counts[0] }, attempts);
+        } else {
+            this.pendingCheckout = { ...pending, stage: 'darts', attempts };
+            this.renderInput();
+            this.persistCheckpoint();
+        }
+    }
+
     prepareVisit(points, outcome, remaining, message) {
         const manual = this.inputMode === 'manual';
         const knownDarts = manual ? [] : this.keyboardDarts.filter(Boolean);
         knownDarts.complete = !manual && points !== null;
         const pending = {
-            stage: manual && outcome === 'checkout' ? 'darts' : 'attempts',
+            stage: 'attempts',
             points, outcome, remaining, message, dartsUsed: null, maxAttempts: 0,
-            visitId: Statistics.newGameId()
+            visitId: Statistics.newGameId(),
+            ...(manual && outcome === 'checkout' ? { countMode: 'attempts-first' } : {})
         };
-        if (pending.stage === 'darts') {
-            pending.maxAttempts = 3;
-        } else {
-            pending.maxAttempts = X01Game.possibleCheckoutAttempts(
-                this.players[this.currentPlayerIndex].remaining, outcome, points, knownDarts);
-        }
-        if (pending.stage === 'attempts' && pending.maxAttempts === 0) {
+        pending.maxAttempts = X01Game.possibleCheckoutAttempts(
+            this.players[this.currentPlayerIndex].remaining, outcome, points, knownDarts);
+        if (pending.maxAttempts === 0) {
             this.completePreparedVisit(pending, null);
+            return;
+        }
+        if (outcome === 'checkout' && pending.maxAttempts === 1) {
+            if (pending.countMode === 'attempts-first') this.completeManualCheckoutAttempts(pending, 1);
+            else this.completePreparedVisit(pending, 1);
             return;
         }
         this.pendingCheckout = pending;
@@ -1124,14 +1152,16 @@ class X01Game {
         const pending = this.pendingCheckout;
         const isDarts = pending.stage === 'darts';
         document.getElementById('x01CheckoutQuestionText').textContent = isDarts
-            ? 'Met hoeveel pijlen heb je deze beurt uitgegooid?'
+            ? 'Hoeveel pijlen gebruikte je in totaal deze beurt, inclusief voorbereiding?'
             : 'Hoeveel pijlen gooide je op een finishdubbel (inclusief bullseye)?';
         const routes = isDarts ? CheckoutEngine.getAllValidCheckouts(pending.points, 3) : [];
+        const counts = isDarts && pending.countMode === 'attempts-first'
+            ? X01Game.possibleCheckoutDartCounts(pending.points, pending.attempts) : null;
         document.querySelectorAll('[data-checkout-answer]').forEach(button => {
             const value = button.dataset.checkoutAnswer;
             const number = Number(value);
             button.hidden = value !== 'skip' && (isDarts
-                ? number === 0 || !routes.some(route => route.length === number)
+                ? number === 0 || (counts ? !counts.includes(number) : !routes.some(route => route.length === number))
                 : number > pending.maxAttempts || (pending.outcome === 'checkout' && number === 0));
         });
     }
@@ -1142,6 +1172,12 @@ class X01Game {
         const value = answer === 'skip' ? null : Number(answer);
         if (value !== null && (!Number.isInteger(value) || value < 0 || value > 3)) return;
         if (pending.stage === 'darts') {
+            if (pending.countMode === 'attempts-first') {
+                if (value !== null && !X01Game.possibleCheckoutDartCounts(pending.points, pending.attempts).includes(value)) return;
+                this.pendingCheckout = null;
+                this.completePreparedVisit({ ...pending, dartsUsed: value }, pending.attempts);
+                return;
+            }
             if (value !== null && !CheckoutEngine.getAllValidCheckouts(pending.points, 3)
                 .some(route => route.length === value)) return;
             const knownDarts = [];
@@ -1153,6 +1189,10 @@ class X01Game {
             return;
         }
         if (value !== null && (value > pending.maxAttempts || (pending.outcome === 'checkout' && value === 0))) return;
+        if (pending.countMode === 'attempts-first') {
+            this.completeManualCheckoutAttempts(pending, value);
+            return;
+        }
         this.pendingCheckout = null;
         this.completePreparedVisit(pending, value);
     }
