@@ -56,3 +56,79 @@ test('controller ticks do not finish a paused timer', async () => {
     assert.equal(completed, false);
     assert.equal(controller.state.done, false);
 });
+
+test('timed games show a prominent remaining clock and bull-only targets show only bull buttons', () => {
+    const source = fs.readFileSync(path.join(__dirname, '..', 'www', 'js', 'pro-practice.js'), 'utf8');
+    const elements = new Map();
+    const document = {
+        getElementById(id) {
+            if (!elements.has(id)) elements.set(id, {
+                hidden: false, parentElement: { hidden: false },
+                classList: { toggle() {} }, setAttribute() {}
+            });
+            return elements.get(id);
+        },
+        querySelectorAll() { return []; }
+    };
+    const context = vm.createContext({
+        document, DartLabTimeAttack: game, Date: { now: () => 11000 },
+        setInterval, clearInterval
+    });
+    vm.runInContext(`${source}\nthis.Controller = ProPractice;`, context);
+    const controller = new context.Controller();
+    controller.state = practice.create('timedBull', { minutes: 1 }, 1000);
+    controller.renderGame();
+    assert.equal(elements.get('proTimer').hidden, false);
+    assert.equal(elements.get('proTimerValue').textContent, '0:50');
+    for (const id of ['proSingles', 'proDoubles', 'proTriples']) {
+        assert.equal(elements.get(id).parentElement.hidden, true);
+    }
+
+    controller.state = practice.create('timed180', { minutes: 1, threshold: 60 }, 1000);
+    controller.renderGame();
+    for (const id of ['proSingles', 'proDoubles', 'proTriples']) {
+        assert.equal(elements.get(id).parentElement.hidden, false);
+    }
+
+    controller.state = game.create({ difficulty: 'professional', minutes: 2, now: 1000 });
+    game.pause(controller.state, 11000);
+    controller.state.challenge = { type: 'bullseye', label: 'Raak bullseye' };
+    controller.renderGame();
+    assert.equal(elements.get('proTimerValue').textContent, '1:50');
+    assert.equal(elements.get('proTimerState').textContent, 'Gepauzeerd');
+    assert.equal(elements.get('proSurvivalInputModes').hidden, true);
+    assert.equal(elements.get('proSingles').parentElement.hidden, true);
+
+    controller.state.challenge = { type: 'double', label: 'Raak D20' };
+    controller.renderGame();
+    assert.equal(elements.get('proSurvivalInputModes').hidden, false);
+    assert.equal(elements.get('proSingles').parentElement.hidden, false);
+});
+
+test('other games restrict input only during their bull-only round', () => {
+    const source = fs.readFileSync(path.join(__dirname, '..', 'www', 'js', 'pro-practice.js'), 'utf8');
+    const elements = new Map();
+    const document = {
+        getElementById(id) {
+            if (!elements.has(id)) elements.set(id, {
+                hidden: false, parentElement: { hidden: false },
+                classList: { toggle() {} }, setAttribute() {}
+            });
+            return elements.get(id);
+        },
+        querySelectorAll() { return []; }
+    };
+    const context = vm.createContext({ document, DartLabTimeAttack: game, Date, setInterval, clearInterval });
+    vm.runInContext(`${source}\nthis.Controller = ProPractice;`, context);
+    const controller = new context.Controller();
+    controller.state = practice.create('bob', { startScore: 100 });
+    controller.renderGame();
+    assert.equal(elements.get('proDoubles').parentElement.hidden, false);
+    controller.state.target = 21;
+    controller.renderGame();
+    assert.equal(elements.get('proDoubles').parentElement.hidden, true);
+    assert.equal(elements.get('proTimer').hidden, true);
+    controller.state.target = 20;
+    controller.renderGame();
+    assert.equal(elements.get('proDoubles').parentElement.hidden, false);
+});

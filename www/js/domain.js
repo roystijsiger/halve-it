@@ -220,6 +220,16 @@ const DartLabDomain = (() => {
         if (visit.detail === 'darts' && visit.darts.some(dart => dart === null || dart === undefined)) {
             throw new TypeError('Een volledig geregistreerde beurt mag geen onbekende pijl bevatten.');
         }
+        if (visit.checkoutOpportunity !== undefined && typeof visit.checkoutOpportunity !== 'boolean') {
+            throw new TypeError('De checkoutmogelijkheid moet bekend of onbekend zijn.');
+        }
+        if (visit.checkoutAttempts != null &&
+            (!Number.isInteger(visit.checkoutAttempts) || visit.checkoutAttempts < 0 ||
+                visit.checkoutAttempts > 3 || visit.checkoutOpportunity !== true ||
+                (visit.outcome === 'checkout' && visit.checkoutAttempts === 0) ||
+                (Number.isInteger(visit.dartsThrown) && visit.checkoutAttempts > visit.dartsThrown))) {
+            throw new RangeError('Ongeldig aantal finishdubbelpogingen.');
+        }
         return true;
     }
 

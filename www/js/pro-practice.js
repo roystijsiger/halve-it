@@ -1493,11 +1493,8 @@ class ProPractice {
         let progress = '';
         const visit = s.visit.length ? s.visit.join(' · ') : '—';
         if (s.mode === 'time-attack') {
-            const seconds = Math.ceil(DartLabTimeAttack.remaining(s) / 1000);
             target = s.done ? (s.abandoned ? 'Spel beëindigd' : 'Time Attack voltooid!') : s.challenge.label;
-            progress = `Score ${s.score} · Raak ${s.completedTargets}/${s.darts} · `
-                + `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
-                + (s.paused && !s.done ? ' · Gepauzeerd' : '');
+            progress = `Score ${s.score} · Raak ${s.completedTargets}/${s.darts}`;
             if (s.done && s.darts) progress += ` · ${(s.completedTargets * 100 / s.darts).toFixed(1)}%`;
         } else if (s.mode === 'treasure-hunt') {
             target = s.done ? 'Treasure Hunt voltooid!' : `Aanwijzing: ${s.challenge.label}`;
@@ -1623,9 +1620,16 @@ class ProPractice {
             if (s.mode === 'streak' || s.mode === 'timed180') progress += ` · Beurttotaal ${s.visitTotal}`;
             progress += ` · ${s.darts}${s.mode === 'scoring' ? '/30' : ''} pijlen · Beurt: ${visit}`;
         }
-        if (s.deadline && s.mode !== 'time-attack') {
-            const seconds = Math.max(0, Math.ceil((s.deadline - Date.now()) / 1000));
-            progress += ` · ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')} over`;
+        const timer = document.getElementById('proTimer');
+        const timed = s.mode === 'time-attack' || Number.isFinite(s.deadline);
+        timer.hidden = !timed || s.done;
+        if (timed && !s.done) {
+            const remainingMs = s.mode === 'time-attack'
+                ? DartLabTimeAttack.remaining(s) : Math.max(0, s.deadline - Date.now());
+            const seconds = Math.ceil(remainingMs / 1000);
+            document.getElementById('proTimerValue').textContent =
+                `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+            document.getElementById('proTimerState').textContent = s.paused ? 'Gepauzeerd' : '';
         }
         document.getElementById('proTarget').textContent = target;
         document.getElementById('proProgress').textContent = progress;
@@ -1651,16 +1655,20 @@ class ProPractice {
         const survivalStatus = document.getElementById('proSurvivalStatus');
         survivalStatus.hidden = !['survival', 'tower-climb'].includes(s.mode);
         const arcadeMode = PRO_ARCADE_MODES.includes(s.mode);
+        const bullOnly = s.mode === 'timedBull' ||
+            (['bob', 'around-clock'].includes(s.mode) && s.target === 21) ||
+            (s.mode === 'jdc-challenge' && s.stage === 2 && s.target === 21) ||
+            (['time-attack', 'sniper'].includes(s.mode) && s.challenge.type === 'bullseye');
         document.getElementById('proPracticeScreen').classList.toggle('survival-active', arcadeMode);
         document.getElementById('proGame').classList.toggle('survival-game', arcadeMode);
-        document.getElementById('proSurvivalInputModes').hidden = !arcadeMode;
+        document.getElementById('proSurvivalInputModes').hidden = !arcadeMode || bullOnly;
         document.querySelectorAll('[data-survival-input]').forEach(button => {
             button.setAttribute('aria-pressed', String(button.dataset.survivalInput === this.survivalInputMode));
         });
         [['single', 'proSingles'], ['double', 'proDoubles'], ['triple', 'proTriples']]
             .forEach(([mode, id]) => {
                 document.getElementById(id).parentElement.hidden =
-                    arcadeMode && mode !== this.survivalInputMode;
+                    bullOnly || (arcadeMode && mode !== this.survivalInputMode);
             });
         if (['survival', 'tower-climb'].includes(s.mode)) {
             const health = document.getElementById('proSurvivalHealth');

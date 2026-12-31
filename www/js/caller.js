@@ -3,6 +3,8 @@ const Caller = {
     enabled: true,
     audio: null,
     store: null,
+    playback: Promise.resolve(),
+    finishPlayback: null,
 
     async initialize(store) {
         this.store = store;
@@ -41,6 +43,14 @@ const Caller = {
             this.audio.pause();
             this.audio = null;
         }
+        if (this.finishPlayback) {
+            this.finishPlayback();
+            this.finishPlayback = null;
+        }
+    },
+
+    whenFinished() {
+        return this.playback;
     },
 
     play(files) {
@@ -49,21 +59,35 @@ const Caller = {
 
         const audio = new Audio();
         this.audio = audio;
+        this.playback = new Promise(resolve => { this.finishPlayback = resolve; });
         let index = 0;
+        const finish = () => {
+            if (this.audio !== audio) return;
+            this.audio = null;
+            this.finishPlayback();
+            this.finishPlayback = null;
+        };
+        const fail = error => {
+            if (this.audio !== audio) return;
+            console.error('Caller-geluid afspelen mislukt:', error);
+            finish();
+        };
         const playNext = () => {
             if (this.audio !== audio) return;
             if (index >= files.length) {
-                this.audio = null;
+                finish();
                 return;
             }
             audio.src = `audio/callers/default/${files[index++]}.mp3`;
-            const playback = audio.play();
-            if (playback) {
-                playback.catch(error => console.error('Caller-geluid afspelen mislukt:', error));
+            try {
+                const playback = audio.play();
+                if (playback) playback.catch(fail);
+            } catch (error) {
+                fail(error);
             }
         };
         audio.addEventListener('ended', playNext);
-        audio.addEventListener('error', () => console.error('Caller-geluid laden mislukt:', audio.src));
+        audio.addEventListener('error', () => fail(new Error(`Caller-geluid laden mislukt: ${audio.src}`)));
         playNext();
     },
 

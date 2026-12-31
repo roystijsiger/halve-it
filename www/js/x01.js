@@ -15,6 +15,7 @@ class X01Game {
         this.inputMode = 'manual';
         this.manualScore = '';
         this.pendingManualScore = null;
+        this.pendingCheckout = null;
         this.keyboardDarts = [null, null, null];
         this.activeDartIndex = 0;
         this.statusMessage = '';
@@ -22,6 +23,7 @@ class X01Game {
         this.statisticsGameId = null;
         this.checkpointWrite = Promise.resolve();
         this.opponentTimer = null;
+        this.opponentWait = null;
         this.opponentGeneration = 0;
         this.ghostLookupGeneration = 0;
         this.ghostSetup = false;
@@ -96,6 +98,7 @@ class X01Game {
             inputMode: this.inputMode,
             manualScore: this.manualScore,
             pendingManualScore: this.pendingManualScore,
+            pendingCheckout: this.pendingCheckout,
             keyboardDarts: this.keyboardDarts,
             activeDartIndex: this.activeDartIndex,
             statusMessage: this.statusMessage,
@@ -110,7 +113,9 @@ class X01Game {
         if (typeof dartLabStore === 'undefined' || !dartLabStore ||
             !this.statisticsGameId || this.finished) return Promise.resolve(false);
         const sessionId = this.statisticsGameId;
-        const state = this.checkpointState();
+        const state = typeof structuredClone === 'function'
+            ? structuredClone(this.checkpointState())
+            : JSON.parse(JSON.stringify(this.checkpointState()));
         this.checkpointWrite = this.checkpointWrite.catch(() => false)
             .then(() => dartLabStore.saveCheckpoint(sessionId, 'x01', state))
             .catch(error => {
@@ -138,7 +143,8 @@ class X01Game {
             !Array.isArray(state.keyboardDarts) || state.keyboardDarts.length !== 3 ||
             !state.keyboardDarts.every(dart => dart === null || dart &&
                 typeof dart.label === 'string' && Number.isFinite(dart.points) &&
-                typeof dart.isDouble === 'boolean')) {
+                typeof dart.isDouble === 'boolean') ||
+            !X01Game.isValidPendingCheckout(state)) {
             throw new Error('De opgeslagen X01-spelstatus is ongeldig.');
         }
         state.players.forEach((player, index) => {
@@ -159,7 +165,7 @@ class X01Game {
             }
             X01Bot.validate(player.bot.config);
         });
-        Object.assign(this, state, { statisticsGameId: session.id, checkpointWrite: Promise.resolve() });
+        Object.assign(this, { pendingCheckout: null }, state, { statisticsGameId: session.id, checkpointWrite: Promise.resolve() });
         this.careerMatch = session.metadata && session.metadata.career || null;
         document.getElementById('x01MatchFormat').textContent =
             `${this.startingScore} · ${X01Game.describeMatchFormat(this.format)}`;
@@ -168,9 +174,12 @@ class X01Game {
         document.getElementById('x01Match').classList.remove('hidden');
         this.showScreen('x01Screen');
         const pendingManualScore = this.pendingManualScore;
+        const pendingCheckout = this.pendingCheckout;
         this.pendingManualScore = null;
+        this.pendingCheckout = null;
         this.setInputMode(this.inputMode);
         this.pendingManualScore = pendingManualScore;
+        this.pendingCheckout = pendingCheckout;
         document.getElementById('x01ManualFinishConfirm').hidden = pendingManualScore === null;
         ['x01ManualMode', 'x01KeyboardMode', 'x01DartboardMode'].forEach(id => {
             document.getElementById(id).disabled = pendingManualScore !== null;
@@ -190,6 +199,40 @@ class X01Game {
 
     static get QUICK_SCORES() {
         return [26, 41, 60, 85, 100, 180];
+    }
+
+    static isValidPendingCheckout(state) {
+        const pending = state.pendingCheckout;
+        if (pending == null) return true;
+        const player = state.players[state.currentPlayerIndex];
+        if (!pending || typeof pending !== 'object' ||
+            !['darts', 'attempts'].includes(pending.stage) ||
+            !['scored', 'bust', 'checkout'].includes(pending.outcome) ||
+            !Number.isInteger(pending.maxAttempts) || pending.maxAttempts < 1 || pending.maxAttempts > 3 ||
+            (pending.points !== null && (!Number.isInteger(pending.points) || pending.points < 0 || pending.points > 180)) ||
+            (pending.points === null && pending.outcome !== 'bust') ||
+            !Number.isInteger(pending.remaining) || pending.remaining < 0 ||
+            typeof pending.message !== 'string' || typeof pending.visitId !== 'string' || !pending.visitId ||
+            state.pendingManualScore != null || state.legFinished ||
+            player.kind === 'ai' || player.kind === 'ghost') return false;
+        if (pending.outcome === 'bust' && pending.remaining !== player.remaining) return false;
+        if (pending.outcome === 'scored' &&
+            (pending.remaining < 2 || pending.remaining !== player.remaining - pending.points)) return false;
+        if (pending.outcome === 'checkout' &&
+            (pending.remaining !== 0 || pending.points !== player.remaining)) return false;
+        if (pending.stage === 'darts' &&
+            (state.inputMode !== 'manual' || pending.outcome !== 'checkout' || pending.dartsUsed !== null)) return false;
+        if (pending.dartsUsed !== null &&
+            (state.inputMode !== 'manual' || pending.outcome !== 'checkout' ||
+                !Number.isInteger(pending.dartsUsed) || pending.dartsUsed < 1 || pending.dartsUsed > 3 ||
+                pending.maxAttempts > pending.dartsUsed)) return false;
+        if (pending.outcome === 'checkout' && state.inputMode === 'manual') {
+            if (pending.points < 2 || pending.points > 170 ||
+                !CheckoutEngine.isCheckable(pending.points, 3)) return false;
+            if (pending.dartsUsed !== null && !CheckoutEngine.getAllValidCheckouts(pending.points, 3)
+                .some(route => route.length === pending.dartsUsed)) return false;
+        }
+        return true;
     }
 
     init() {
@@ -213,8 +256,12 @@ class X01Game {
         document.getElementById('x01DartboardMode').addEventListener('click', () => this.selectInputMode('dartboard'));
         document.getElementById('x01Submit').addEventListener('click', () => this.submitVisit());
         document.getElementById('x01Clear').addEventListener('click', () => this.clearLast());
+        document.getElementById('x01Bust').addEventListener('click', () => this.declareBust());
         document.getElementById('x01ManualFinishYes').addEventListener('click', () => this.confirmManualFinish(true));
         document.getElementById('x01ManualFinishNo').addEventListener('click', () => this.confirmManualFinish(false));
+        document.querySelectorAll('[data-checkout-answer]').forEach(button => {
+            button.addEventListener('click', () => this.answerCheckoutQuestion(button.dataset.checkoutAnswer));
+        });
         document.getElementById('x01NextLeg').addEventListener('click', () => this.startLeg());
         document.getElementById('x01NewGame').addEventListener('click', () => {
             if (this.careerMatch) this.leave();
@@ -642,7 +689,7 @@ class X01Game {
     }
 
     get isLocked() {
-        return this.finished || this.legFinished || this.isOpponentTurn;
+        return this.finished || this.legFinished || this.isOpponentTurn || this.pendingCheckout !== null;
     }
 
     get isOpponentTurn() {
@@ -653,17 +700,18 @@ class X01Game {
     cancelOpponentTurn() {
         if (this.opponentTimer !== null) clearTimeout(this.opponentTimer);
         this.opponentTimer = null;
+        this.opponentWait = null;
         this.opponentGeneration++;
     }
 
     scheduleOpponentTurn() {
         if (!this.isOpponentTurn || this.finished || this.legFinished || !this.isMatchVisible ||
-            this.opponentTimer !== null) return;
+            this.opponentTimer !== null || this.opponentWait !== null) return;
         const generation = this.opponentGeneration;
         const sessionId = this.statisticsGameId;
         const player = this.players[this.currentPlayerIndex];
         this.setStatus(`${player.name} is aan zet.`);
-        const timer = setTimeout(() => {
+        const takeTurn = () => {
             if (this.opponentTimer === timer) this.opponentTimer = null;
             if (generation !== this.opponentGeneration || sessionId !== this.statisticsGameId ||
                 !this.isOpponentTurn || this.finished || this.legFinished || !this.isMatchVisible) return;
@@ -684,14 +732,32 @@ class X01Game {
             if (result.outcome === 'checkout') this.finishLeg(result.points, darts);
             else this.endTurn(result.points, result.outcome === 'bust', result.remaining,
                 `${player.name}: ${darts || `${result.points} punten`}${result.outcome === 'bust' ? ' · bust' : ''}.`, darts);
-        }, player.kind === 'ghost' ? 1000 : player.bot.delay);
-        this.opponentTimer = timer;
+        };
+        let timer;
+        const startTimer = delay => {
+            if (generation !== this.opponentGeneration || sessionId !== this.statisticsGameId ||
+                !this.isOpponentTurn || this.finished || this.legFinished || !this.isMatchVisible) return;
+            timer = setTimeout(takeTurn, delay);
+            this.opponentTimer = timer;
+        };
+        if (player.kind === 'ghost') {
+            startTimer(1000);
+        } else {
+            const wait = {};
+            this.opponentWait = wait;
+            Caller.whenFinished().then(() => {
+                if (this.opponentWait !== wait) return;
+                this.opponentWait = null;
+                startTimer(player.bot.delay);
+            });
+        }
     }
 
     // Wist de huidige beurt en sluit een open finish-bevestiging.
     resetVisitInput() {
         this.manualScore = '';
         this.pendingManualScore = null;
+        this.pendingCheckout = null;
         this.keyboardDarts = [null, null, null];
         this.activeDartIndex = 0;
         document.getElementById('x01ManualFinishConfirm').hidden = true;
@@ -789,6 +855,15 @@ class X01Game {
         else this.submitKeyboardVisit();
     }
 
+    declareBust() {
+        if (this.isLocked || this.pendingManualScore !== null || !this.players.length) return;
+        if (this.inputMode !== 'manual') {
+            const result = this.evaluateKeyboardDarts();
+            if (result.type !== 'continue' || result.dartsUsed >= 3) return;
+        }
+        this.prepareVisit(null, 'bust', this.players[this.currentPlayerIndex].remaining, 'Bust. Je score blijft staan.');
+    }
+
     submitManualScore() {
         if (this.isLocked || this.pendingManualScore !== null) return;
 
@@ -802,7 +877,7 @@ class X01Game {
         const player = this.players[this.currentPlayerIndex];
         const remaining = player.remaining - score;
         if (remaining < 0 || remaining === 1) {
-            this.endTurn(score, true, player.remaining, `Bust: ${score} punten is te hoog of laat 1 over. De score blijft ${player.remaining}.`);
+            this.prepareVisit(score, 'bust', player.remaining, `Bust: ${score} punten is te hoog of laat 1 over. De score blijft ${player.remaining}.`);
             return;
         }
 
@@ -818,7 +893,7 @@ class X01Game {
             return;
         }
 
-        this.endTurn(score, false, remaining, `${player.name} gooit ${score}. Nog ${remaining}.`);
+        this.prepareVisit(score, 'scored', remaining, `${player.name} gooit ${score}. Nog ${remaining}.`);
     }
 
     confirmManualFinish(isDouble) {
@@ -826,6 +901,10 @@ class X01Game {
 
         const score = this.pendingManualScore;
         const player = this.players[this.currentPlayerIndex];
+        if (isDouble && (score < 2 || score > 170 || !CheckoutEngine.isCheckable(score, 3))) {
+            this.setStatus('Deze score kan niet met drie pijlen op een dubbel worden uitgegooid.', 'error');
+            return;
+        }
         this.pendingManualScore = null;
         document.getElementById('x01ManualFinishConfirm').hidden = true;
         document.getElementById('x01ManualMode').disabled = false;
@@ -833,9 +912,9 @@ class X01Game {
         document.getElementById('x01DartboardMode').disabled = false;
 
         if (isDouble) {
-            this.finishLeg(score);
+            this.prepareVisit(score, 'checkout', 0, '');
         } else {
-            this.endTurn(score, true, player.remaining, 'Geen dubbel als laatste pijl: bust. Je score blijft staan.');
+            this.prepareVisit(score, 'bust', player.remaining, 'Geen dubbel als laatste pijl: bust. Je score blijft staan.');
         }
     }
 
@@ -866,13 +945,15 @@ class X01Game {
         this.keyboardDarts[this.activeDartIndex] = dart;
 
         const result = this.evaluateKeyboardDarts();
+        if (result.type === 'bust') {
+            this.submitKeyboardVisit();
+            return;
+        }
         this.activeDartIndex = result.type === 'continue'
             ? this.keyboardDarts.findIndex(dart => dart === null)
             : -1;
-        this.setStatus(result.type === 'bust'
-            ? 'Bust — verwerk de worp of wis de laatste dart.'
-            : result.type === 'checkout' ? 'Checkout! Verwerk de worp om de leg af te sluiten.' : '',
-        result.type === 'bust' ? 'error' : result.type === 'checkout' ? 'success' : '');
+        this.setStatus(result.type === 'checkout' ? 'Checkout! Verwerk de worp om de leg af te sluiten.' : '',
+            result.type === 'checkout' ? 'success' : '');
         this.renderInput();
         this.persistCheckpoint();
     }
@@ -902,7 +983,7 @@ class X01Game {
     renderInput() {
         const isManual = this.inputMode === 'manual';
         document.getElementById('x01InputPanel').classList.toggle('dartboard-mode', this.inputMode === 'dartboard');
-        const pending = this.pendingManualScore !== null;
+        const pending = this.pendingManualScore !== null || this.pendingCheckout !== null;
         const hasPlayers = this.players.length > 0;
         const result = hasPlayers && !isManual
             ? this.evaluateKeyboardDarts()
@@ -913,9 +994,14 @@ class X01Game {
         document.getElementById('x01Slots').hidden = isManual;
         document.getElementById('x01ManualNumber').hidden = !isManual;
         document.getElementById('x01ManualEntry').hidden = !isManual || pending;
-        document.getElementById('x01KeyboardEntry').hidden = this.inputMode !== 'keyboard';
-        document.getElementById('x01DartboardEntry').hidden = this.inputMode !== 'dartboard';
+        document.getElementById('x01KeyboardEntry').hidden = this.inputMode !== 'keyboard' || pending;
+        document.getElementById('x01DartboardEntry').hidden = this.inputMode !== 'dartboard' || pending;
         document.getElementById('x01InputFooter').hidden = pending;
+        document.getElementById('x01CheckoutQuestion').hidden = !this.pendingCheckout;
+        ['x01ManualMode', 'x01KeyboardMode', 'x01DartboardMode'].forEach(id => {
+            document.getElementById(id).disabled = pending;
+        });
+        if (this.pendingCheckout) this.renderCheckoutQuestion();
 
         document.getElementById('x01ManualNumber').textContent = this.manualScore || '0';
         this.keyboardDarts.forEach((dart, index) => {
@@ -935,6 +1021,8 @@ class X01Game {
         submit.disabled = this.isLocked || pending || (isManual
             ? this.manualScore === ''
             : result.dartsUsed === 0 || (!this.keyboardDarts.every(Boolean) && !terminal));
+        document.getElementById('x01Bust').disabled = !hasPlayers || this.isLocked || pending ||
+            (!isManual && (result.type !== 'continue' || result.dartsUsed >= 3));
 
         document.querySelectorAll('[data-x01-dart]').forEach(button => {
             button.disabled = keysLocked;
@@ -947,22 +1035,137 @@ class X01Game {
         if (this.isLocked) return;
         const result = this.evaluateKeyboardDarts();
         if (result.type === 'bust') {
-            this.endTurn(result.points, true, this.players[this.currentPlayerIndex].remaining, 'Bust. Je score blijft staan.');
+            this.prepareVisit(result.points, 'bust', this.players[this.currentPlayerIndex].remaining, 'Bust. Je score blijft staan.');
         } else if (result.type === 'checkout') {
-            this.finishLeg(result.points);
+            this.prepareVisit(result.points, 'checkout', 0, '');
         } else if (result.dartsUsed < 3) {
             this.setStatus('Vul alle 3 darts in, tenzij je al checkout of bust bent.', 'error');
         } else {
-            this.endTurn(result.points, false, result.remaining, `Je gooit ${result.points}. Nog ${result.remaining}.`);
+            this.prepareVisit(result.points, 'scored', result.remaining, `Je gooit ${result.points}. Nog ${result.remaining}.`);
         }
     }
 
-    endTurn(points, isBust, remaining, message, botDarts = null) {
+    static isFinishDouble(score) {
+        return score === 50 || (score >= 2 && score <= 40 && score % 2 === 0);
+    }
+
+    static possibleCheckoutAttempts(start, outcome, points, knownDarts, dartsUsed = null) {
+        if (start < 2 || start > 170 || !CheckoutEngine.isCheckable(start, 3)) return 0;
+        if (!X01Game.checkoutDarts) {
+            const darts = [CheckoutEngine.getDart('Miss'), CheckoutEngine.getDart('Bull'), CheckoutEngine.getDart('DBull')];
+            for (let number = 1; number <= 20; number++) {
+                for (const prefix of ['S', 'D', 'T']) darts.push(CheckoutEngine.getDart(`${prefix}${number}`));
+            }
+            X01Game.checkoutDarts = darts.filter((dart, index) =>
+                darts.findIndex(other => other.points === dart.points && other.isDouble === dart.isDouble) === index);
+        }
+        const search = (remaining, total, index, opportunities) => {
+            if (index >= 3 || (dartsUsed !== null && index >= dartsUsed)) return -1;
+            const candidates = index < knownDarts.length ? [knownDarts[index]] :
+                knownDarts.complete ? [] : X01Game.checkoutDarts;
+            let best = -1;
+            for (const dart of candidates) {
+                const nextTotal = total + dart.points;
+                if (points !== null && nextTotal > points) continue;
+                const next = remaining - dart.points;
+                const count = opportunities + (X01Game.isFinishDouble(remaining) ? 1 : 0);
+                const bust = next < 0 || next === 1 || (next === 0 && !dart.isDouble);
+                const finished = next === 0 && dart.isDouble;
+                const matches = points === null || nextTotal === points;
+                const lengthMatches = dartsUsed === null || index + 1 === dartsUsed;
+                if (matches && lengthMatches &&
+                    ((outcome === 'bust' && bust) || (outcome === 'checkout' && finished) ||
+                    (outcome === 'scored' && !bust && !finished && index === 2))) {
+                    best = Math.max(best, count);
+                } else if (!bust && !finished && index < 2) {
+                    best = Math.max(best, search(next, nextTotal, index + 1, count));
+                }
+                if (best === 3) break;
+            }
+            return best;
+        };
+        return Math.max(0, search(start, 0, 0, 0));
+    }
+
+    prepareVisit(points, outcome, remaining, message) {
+        const manual = this.inputMode === 'manual';
+        const knownDarts = manual ? [] : this.keyboardDarts.filter(Boolean);
+        knownDarts.complete = !manual && points !== null;
+        const pending = {
+            stage: manual && outcome === 'checkout' ? 'darts' : 'attempts',
+            points, outcome, remaining, message, dartsUsed: null, maxAttempts: 0,
+            visitId: Statistics.newGameId()
+        };
+        if (pending.stage === 'darts') {
+            pending.maxAttempts = 3;
+        } else {
+            pending.maxAttempts = X01Game.possibleCheckoutAttempts(
+                this.players[this.currentPlayerIndex].remaining, outcome, points, knownDarts);
+        }
+        if (pending.stage === 'attempts' && pending.maxAttempts === 0) {
+            this.completePreparedVisit(pending, null);
+            return;
+        }
+        this.pendingCheckout = pending;
+        this.setStatus(outcome === 'bust' ? 'Bust. Je score blijft staan.' : '');
+        this.renderInput();
+        this.persistCheckpoint();
+    }
+
+    renderCheckoutQuestion() {
+        const pending = this.pendingCheckout;
+        const isDarts = pending.stage === 'darts';
+        document.getElementById('x01CheckoutQuestionText').textContent = isDarts
+            ? 'Met hoeveel pijlen heb je deze beurt uitgegooid?'
+            : 'Hoeveel pijlen gooide je op een finishdubbel (inclusief bullseye)?';
+        const routes = isDarts ? CheckoutEngine.getAllValidCheckouts(pending.points, 3) : [];
+        document.querySelectorAll('[data-checkout-answer]').forEach(button => {
+            const value = button.dataset.checkoutAnswer;
+            const number = Number(value);
+            button.hidden = value !== 'skip' && (isDarts
+                ? number === 0 || !routes.some(route => route.length === number)
+                : number > pending.maxAttempts || (pending.outcome === 'checkout' && number === 0));
+        });
+    }
+
+    answerCheckoutQuestion(answer) {
+        const pending = this.pendingCheckout;
+        if (!pending) return;
+        const value = answer === 'skip' ? null : Number(answer);
+        if (value !== null && (!Number.isInteger(value) || value < 0 || value > 3)) return;
+        if (pending.stage === 'darts') {
+            if (value !== null && !CheckoutEngine.getAllValidCheckouts(pending.points, 3)
+                .some(route => route.length === value)) return;
+            const knownDarts = [];
+            const maxAttempts = X01Game.possibleCheckoutAttempts(pending.points, 'checkout',
+                pending.points, knownDarts, value);
+            this.pendingCheckout = { ...pending, stage: 'attempts', dartsUsed: value, maxAttempts };
+            this.renderInput();
+            this.persistCheckpoint();
+            return;
+        }
+        if (value !== null && (value > pending.maxAttempts || (pending.outcome === 'checkout' && value === 0))) return;
+        this.pendingCheckout = null;
+        this.completePreparedVisit(pending, value);
+    }
+
+    completePreparedVisit(pending, attempts) {
+        const checkout = {
+            opportunity: pending.maxAttempts > 0,
+            attempts,
+            dartsUsed: pending.dartsUsed,
+            visitId: pending.visitId
+        };
+        if (pending.outcome === 'checkout') this.finishLeg(pending.points, null, checkout);
+        else this.endTurn(pending.points, pending.outcome === 'bust', pending.remaining, pending.message, null, checkout);
+    }
+
+    endTurn(points, isBust, remaining, message, botDarts = null, checkout = null) {
         const player = this.players[this.currentPlayerIndex];
-        this.recordVisit(points, isBust ? 'bust' : 'scored', isBust ? player.remaining : remaining);
+        this.recordVisit(points, isBust ? 'bust' : 'scored', isBust ? player.remaining : remaining, checkout);
         player.lastVisit = botDarts
             ? `${botDarts} · ${isBust ? 'BUST' : `${points} punten`}`
-            : isBust ? `BUST (${points})` : `${points} punten`;
+            : isBust ? (points === null ? 'BUST' : `BUST (${points})`) : `${points} punten`;
         if (!isBust) player.remaining = remaining;
 
         this.resetVisitInput();
@@ -981,9 +1184,9 @@ class X01Game {
         });
     }
 
-    finishLeg(points, botDarts = null) {
+    finishLeg(points, botDarts = null, checkout = null) {
         const player = this.players[this.currentPlayerIndex];
-        this.recordVisit(points, 'checkout', 0);
+        this.recordVisit(points, 'checkout', 0, checkout);
         player.remaining = 0;
         player.lastVisit = `${botDarts ? `${botDarts} · ` : ''}${points} punten · finish`;
         player.legs++;
@@ -1015,7 +1218,7 @@ class X01Game {
         this.persistCheckpoint();
     }
 
-    recordVisit(points, outcome, scoreAfter) {
+    recordVisit(points, outcome, scoreAfter, checkout = null) {
         const player = this.players[this.currentPlayerIndex];
         if (player.kind === 'ai' || player.kind === 'ghost') return;
         const keyboard = this.inputMode !== 'manual';
@@ -1025,8 +1228,14 @@ class X01Game {
             game: 'x01', player: player.name,
             playerIndex: this.currentPlayerIndex, startingScore: this.startingScore,
             set: this.setNumber, leg: this.legNumber, target: null,
-            detail: keyboard ? 'darts' : 'visit', visitPoints: points,
+            detail: keyboard ? (points === null ? 'partial' : 'darts') : 'visit', visitPoints: points,
             scoreBefore: player.remaining, scoreAfter, outcome,
+            ...(checkout ? {
+                id: checkout.visitId,
+                checkoutOpportunity: checkout.opportunity,
+                checkoutAttempts: checkout.attempts,
+                ...(checkout.dartsUsed !== null ? { dartsThrown: checkout.dartsUsed } : {})
+            } : {}),
             darts: keyboard ? this.keyboardDarts.slice(0, dartsUsed).map((dart, index) => ({
                 position: index + 1, label: dart.label, points: dart.points,
                 isDouble: dart.isDouble, onTarget: null,
@@ -1109,7 +1318,7 @@ class X01Game {
         status.classList.remove('error', 'success', 'warning');
         if (this.statusType) status.classList.add(this.statusType);
 
-        document.getElementById('x01InputPanel').hidden = this.isLocked;
+        document.getElementById('x01InputPanel').hidden = this.finished || this.legFinished || this.isOpponentTurn;
         document.getElementById('x01NextLeg').classList.toggle('hidden', !this.legFinished || this.finished);
         document.getElementById('x01NewGame').classList.toggle('hidden', !this.finished);
         document.getElementById('x01NewGame').setAttribute('aria-label',

@@ -2310,6 +2310,8 @@ function renderStatistics() {
             `Afzonderlijk geregistreerde pijlen: ${summary.darts}`,
             `Beurten met ontbrekende pijlgegevens: ${summary.unknownDartVisits}`,
             `Gemiddeld ingevoerd beurttotaal: ${summary.averageVisit === null ? 'onbekend' : summary.averageVisit.toFixed(1)} (${summary.totalVisits} beurten)`,
+            `X01-checkoutpercentage: ${summary.checkout.attempts ? `${Math.round(summary.checkout.successes / summary.checkout.attempts * 100)}% (${summary.checkout.successes}/${summary.checkout.attempts} finishdubbelpogingen)` : 'onbekend (0 bekende finishdubbelpogingen)'}`,
+            `X01-checkoutbeurten: ${summary.checkout.recordedVisits} ingevuld, ${summary.checkout.skippedVisits} overgeslagen; ${summary.checkout.untrackedVisits} oudere of niet onderzochte beurten`,
             ...summary.positions.map(({ position, hits, total }) =>
                 `Pijl ${position} op doel: ${total ? `${Math.round(hits / total * 100)}% (${hits}/${total})` : 'onbekend'}`)
         ];

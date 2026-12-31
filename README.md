@@ -71,6 +71,21 @@ Laat los om de pijl vast te leggen. Gebruik **MISS** voor een misser en
 alternatief voor invoer met een toetsenbord.
 De gekozen invoermethode wordt per spelersnaam en speltype op het apparaat
 onthouden en automatisch gekozen als die speler weer aan de beurt is.
+Bij een botbeurt gaat de ingestelde wachttijd in nadat de caller klaar is.
+Met de optie Direct speelt de bot meteen na de omroep; zonder caller gaat de
+ingestelde wachttijd direct in. Dit geldt ook voor wedstrijden in Career Mode.
+Een pijl die bust veroorzaakt wordt bij dartkeyboard en dartbord direct verwerkt.
+Met **BUST** kun je ook zelf een bust doorgeven; bij een onbekende bustworp
+worden geen score of ontbrekende pijlen verzonnen.
+
+Als een finishdubbel tijdens een menselijke X01-beurt mogelijk was, vraagt
+DartLab hoeveel pijlen daarop zijn gegooid, ook bij bust. Bij een finish via
+totaalinvoer vraagt de app ook hoeveel pijlen de beurt duurde. Je kunt beide
+vragen overslaan; onbekend is niet hetzelfde als nul. DartLab leidt het mikpunt
+niet af uit de geraakte vakken. Bij Statistieken is het X01-checkoutpercentage
+het aantal finishes gedeeld door de bekende finishdubbelpogingen. Overgeslagen
+beurten en oude gegevens zonder deze registratie tellen niet mee. Bot- en
+Ghost-beurten tellen niet mee. Dit werkt ook offline en in Career Mode.
 
 ## Heatmap en Half-It
 
@@ -150,7 +165,10 @@ gebruikt de oorspronkelijke spelparameters:
 dartlimiet is ook zelf in te stellen. De banker blijft een checkout binnen
 drie pijlen. Bij Wright en Hamilton is de minimumscore ook zelf in te stellen.
 De timers van Hamilton en Dobey zijn instelbaar; standaard zijn dat
-respectievelijk 15 en 20 minuten.
+respectievelijk 15 en 20 minuten. Bij oefeningen met een tijdslimiet staat
+de resterende tijd groot in beeld. Bull warming-up en specifieke bull-doelen
+tonen alleen Bull, DBull en Miss; bij andere doelen blijven de benodigde
+vakknoppen beschikbaar.
 
 Bij Stephen Bunting wordt de 501-limiet vóór de wedstrijd bepaald op basis van
 het ingevoerde gemiddelde per drie pijlen: `max(3, rond(501 / gemiddelde))`

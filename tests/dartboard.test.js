@@ -107,8 +107,8 @@ test('dartboard and keyboard share darts, checkout rules and recorded details', 
     game.setStatus = () => {};
     game.setInputMode('dartboard');
     game.selectDart(Dartboard.hit(...point(50, 0)));
-    game.selectDart(Dartboard.hit(...point(103, 0)));
-    assert.equal(game.evaluateKeyboardDarts().type, 'bust');
+    game.selectDart(Dartboard.hit(...point(50, 18)));
+    assert.equal(game.evaluateKeyboardDarts().type, 'continue');
     game.setInputMode('keyboard');
     assert.equal(game.keyboardDarts[0].label, 'S20');
     game.clearLast();

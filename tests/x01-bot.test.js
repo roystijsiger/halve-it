@@ -98,6 +98,7 @@ test('a missed single target does not count as a hit on the same single', () => 
 
 function controller() {
     const callbacks = new Map();
+    const delays = new Map();
     let timerId = 0;
     let recorded = 0;
     const elements = new Map();
@@ -113,10 +114,10 @@ function controller() {
     };
     const context = {
         document, window: {}, X01Bot: bot,
-        setTimeout(callback) { callbacks.set(++timerId, callback); return timerId; },
-        clearTimeout(id) { callbacks.delete(id); },
+        setTimeout(callback, delay) { callbacks.set(++timerId, callback); delays.set(timerId, delay); return timerId; },
+        clearTimeout(id) { callbacks.delete(id); delays.delete(id); },
         Statistics: { recordVisit() { recorded++; } },
-        Caller: { score() {}, start() {} },
+        Caller: { score() {}, start() {}, whenFinished: () => Promise.resolve() },
         showToast() {}, console
     };
     vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'www', 'js', 'x01.js'), 'utf8'), context);
@@ -133,7 +134,7 @@ function controller() {
     game.setInputMode = () => {};
     game.setStatus = () => {};
     game.persistCheckpoint = () => Promise.resolve(true);
-    return { game, callbacks, context, recorded: () => recorded };
+    return { game, callbacks, delays, context, recorded: () => recorded };
 }
 
 test('bot turns lock input, cancel safely and do not enter human statistics', async () => {
@@ -141,11 +142,13 @@ test('bot turns lock input, cancel safely and do not enter human statistics', as
     assert.equal(game.isLocked, true);
     game.scheduleOpponentTurn();
     game.scheduleOpponentTurn();
+    await Promise.resolve();
     assert.equal(callbacks.size, 1);
     const old = [...callbacks.values()][0];
     game.cancelOpponentTurn();
     assert.equal(callbacks.size, 0);
     game.scheduleOpponentTurn();
+    await Promise.resolve();
     old();
     assert.equal(game.players[1].remaining, 301);
     assert.notEqual(game.opponentTimer, null);
@@ -157,6 +160,45 @@ test('bot turns lock input, cancel safely and do not enter human statistics', as
     assert.equal(game.isLocked, false);
     assert.equal(recorded(), 0);
     assert.match(game.players[1].lastVisit, / · /);
+});
+
+test('bot waits for the caller before starting its configured delay', async () => {
+    const { game, callbacks, delays, context } = controller();
+    let finishCaller;
+    context.Caller.whenFinished = () => new Promise(resolve => { finishCaller = resolve; });
+    game.scheduleOpponentTurn();
+    game.scheduleOpponentTurn();
+    assert.equal(callbacks.size, 0);
+    assert.equal(game.players[1].remaining, 301);
+
+    finishCaller();
+    await Promise.resolve();
+    assert.equal(callbacks.size, 1);
+    assert.equal([...delays.values()][0], 1000);
+});
+
+test('direct bot turns still wait for the caller but add no timer delay', async () => {
+    const { game, callbacks, delays } = controller();
+    game.players[1].bot.delay = 0;
+    game.scheduleOpponentTurn();
+    await Promise.resolve();
+    assert.equal(callbacks.size, 1);
+    assert.equal([...delays.values()][0], 0);
+});
+
+test('cancelling while the caller speaks cannot revive an old bot turn', async () => {
+    const { game, callbacks, context } = controller();
+    const finish = [];
+    context.Caller.whenFinished = () => new Promise(resolve => { finish.push(resolve); });
+    game.scheduleOpponentTurn();
+    game.cancelOpponentTurn();
+    game.scheduleOpponentTurn();
+    finish[0]();
+    await Promise.resolve();
+    assert.equal(callbacks.size, 0);
+    finish[1]();
+    await Promise.resolve();
+    assert.equal(callbacks.size, 1);
 });
 
 test('a bot winner is recorded without marking the human as winner', async () => {

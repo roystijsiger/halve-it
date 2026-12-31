@@ -1,4 +1,4 @@
-const CACHE_NAME = 'halfit-pwa-v27';
+const CACHE_NAME = 'halfit-pwa-v31';
 const APP_SHELL = [
     './',
     'index.html',

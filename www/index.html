@@ -341,6 +341,11 @@
             <section id="proGame" class="x01-card pro-panel" hidden>
                 <p class="checkout-eyebrow" id="proGameTitle"></p>
                 <h2 id="proTarget"></h2>
+                <div id="proTimer" class="pro-timer" role="timer" aria-label="Resterende tijd" aria-live="off" hidden>
+                    <span>Tijd over</span>
+                    <strong id="proTimerValue"></strong>
+                    <span id="proTimerState"></span>
+                </div>
                 <p id="proProgress" aria-live="polite"></p>
                 <div id="proSurvivalStatus" class="survival-status" hidden>
                     <label id="proSurvivalHealthLabel" for="proSurvivalHealth">Levens</label>
@@ -470,7 +475,7 @@
                             </select>
                             <p>Het gemiddelde is een richtwaarde, geen garantie. Triple-nauwkeurigheid en gemiddelde moeten bij elkaar passen.</p>
                         </div>
-                        <label for="x01BotDelay">Wachttijd per botbeurt</label>
+                        <label for="x01BotDelay">Wachttijd na de caller per botbeurt</label>
                         <select id="x01BotDelay">
                             <option value="0">Direct</option>
                             <option value="1000" selected>1 seconde</option>
@@ -553,6 +558,7 @@
 
                     <div class="x01-input-footer" id="x01InputFooter">
                         <button class="x01-secondary" id="x01Clear" type="button" title="Laatste invoer verwijderen">⌫ <span>Wissen</span></button>
+                        <button class="x01-secondary x01-bust" id="x01Bust" type="button">BUST</button>
                         <button class="x01-submit" id="x01Submit" type="button" disabled>Verwerk score <span id="x01SubmitValue">0</span></button>
                     </div>
 
@@ -575,6 +581,14 @@
                         <p>Je komt op 0 uit. Was de laatste pijl een dubbel?</p>
                         <button class="x01-secondary" id="x01ManualFinishNo" type="button">Nee, bust</button>
                         <button class="x01-submit" id="x01ManualFinishYes" type="button">Ja, finish</button>
+                    </div>
+                    <div id="x01CheckoutQuestion" class="x01-manual-confirm" role="group" aria-labelledby="x01CheckoutQuestionText" hidden>
+                        <p id="x01CheckoutQuestionText"></p>
+                        <button class="x01-secondary" type="button" data-checkout-answer="0">0</button>
+                        <button class="x01-secondary" type="button" data-checkout-answer="1">1</button>
+                        <button class="x01-secondary" type="button" data-checkout-answer="2">2</button>
+                        <button class="x01-secondary" type="button" data-checkout-answer="3">3</button>
+                        <button class="x01-secondary" type="button" data-checkout-answer="skip">Overslaan</button>
                     </div>
 
                 </section>

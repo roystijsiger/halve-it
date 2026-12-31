@@ -144,6 +144,46 @@ test('profile photos survive backup and restore', async () => {
     store.close();
 });
 
+test('checkoutregistratie wordt gevalideerd en overleeft een backup', async () => {
+    const { Database, Domain, Backup, indexedDB } = createHarness();
+    const store = await Database.Store.open({ indexedDB, storage: memoryStorage() });
+    const session = await store.createSession('x01', { startingScore: 301 });
+    const visit = {
+        id: 'checkout-visit', sessionId: session.id, playerId: null, game: 'x01', detail: 'visit',
+        visitPoints: 40, darts: [], outcome: 'checkout', dartsThrown: 3,
+        checkoutOpportunity: true, checkoutAttempts: 2
+    };
+    assert.throws(() => Domain.validateVisit({ ...visit, checkoutAttempts: 0 }), /finishdubbelpogingen/);
+    assert.throws(() => Domain.validateVisit({ ...visit, dartsThrown: 1 }), /finishdubbelpogingen/);
+    assert.doesNotThrow(() => Domain.validateVisit({ ...visit, checkoutAttempts: null }));
+    await store.recordVisit(visit);
+    const snapshot = Backup.validate(await store.exportData());
+    const invalid = structuredClone(snapshot);
+    invalid.data.visits[0].checkoutAttempts = 0;
+    assert.throws(() => Backup.validate(invalid), /finishdubbelpogingen/);
+    await Backup.restore(store, snapshot, async () => true);
+    assert.equal((await store.get('visits', visit.id)).checkoutAttempts, 2);
+    assert.equal((await store.get('visits', visit.id)).dartsThrown, 3);
+    store.close();
+});
+
+test('een hervatte checkoutbeurt met hetzelfde ID wordt niet dubbel opgeslagen', async () => {
+    const { Database, Statistics, indexedDB } = createHarness();
+    const store = await Database.Store.open({ indexedDB, storage: memoryStorage() });
+    const session = await store.createSession('x01', { startingScore: 301 });
+    await Statistics.initialize(store);
+    const visit = {
+        id: 'stable-checkout-id', sessionId: session.id, game: 'x01', detail: 'visit',
+        visitPoints: 40, darts: [], outcome: 'checkout', dartsThrown: 1,
+        checkoutOpportunity: true, checkoutAttempts: 1
+    };
+    assert.equal(await Statistics.recordVisit(visit), true);
+    assert.equal(await Statistics.recordVisit(visit), false);
+    assert.equal((await store.list('visits')).length, 1);
+    assert.equal(Statistics.getVisits().length, 1);
+    store.close();
+});
+
 test('legacy version-one backups import with empty Phase 2 collections', async () => {
     const { Database, Backup, indexedDB } = createHarness();
     const store = await Database.Store.open({ indexedDB, storage: memoryStorage() });

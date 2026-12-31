@@ -103,6 +103,9 @@ const DartLabBackup = (() => {
                 (visit.playerId !== null && !playerIds.has(visit.playerId))) {
                 throw new Error('De backup bevat ongeldige beurtgegevens.');
             }
+            if (visit.checkoutOpportunity !== undefined || visit.checkoutAttempts !== undefined) {
+                DartLabDomain.validateVisit(visit);
+            }
         });
         snapshot.data.dartThrows.forEach(dart => {
             const visit = visits.get(dart.visitId);

@@ -33,7 +33,7 @@ const Statistics = {
         if (this.store) {
             const record = {
                 ...visit,
-                id: this.newGameId(),
+                id: visit.id || this.newGameId(),
                 sessionId: visit.sessionId || visit.gameId,
                 playerId: visit.playerId || null,
                 scoreSource: visit.visitPoints === null ? 'unknown' : 'recorded',
@@ -43,6 +43,7 @@ const Statistics = {
                     : visit.detail === 'darts' ? visit.darts.filter(Boolean).length : null,
                 recordedAt: new Date().toISOString()
             };
+            if (this.visitsCache.some(item => item.id === record.id)) return Promise.resolve(false);
             this.visitsCache.push(record);
             return this.store.recordVisit(record).then(async result => {
                 if (!result.inserted) {
@@ -67,6 +68,7 @@ const Statistics = {
         }
         try {
             const visits = this.getVisits();
+            if (visit.id && visits.some(item => item.id === visit.id)) return;
             visits.push({ ...visit, recordedAt: new Date().toISOString() });
             localStorage.setItem(this.STORAGE_KEY, JSON.stringify({ version: this.VERSION, visits }));
         } catch (error) {
@@ -140,6 +142,19 @@ const Statistics = {
         visits = visits.filter(visit => !visit.voided);
         const darts = visits.flatMap(visit => visit.darts.filter(Boolean));
         const totals = visits.filter(visit => visit.visitPoints !== null);
+        const x01 = visits.filter(visit => visit.game === 'x01');
+        const recordedCheckouts = x01.filter(visit => visit.checkoutOpportunity === true &&
+            Number.isInteger(visit.checkoutAttempts) && visit.checkoutAttempts >= 0 &&
+            visit.checkoutAttempts <= 3 && (visit.outcome !== 'checkout' || visit.checkoutAttempts > 0) &&
+            (!Number.isInteger(visit.dartsThrown) || visit.checkoutAttempts <= visit.dartsThrown));
+        const checkout = {
+            successes: recordedCheckouts.filter(visit => visit.outcome === 'checkout').length,
+            attempts: recordedCheckouts.reduce((sum, visit) => sum + visit.checkoutAttempts, 0),
+            recordedVisits: recordedCheckouts.length,
+            skippedVisits: x01.filter(visit => visit.checkoutOpportunity === true &&
+                visit.checkoutAttempts == null).length,
+            untrackedVisits: x01.filter(visit => typeof visit.checkoutOpportunity !== 'boolean').length
+        };
         const positions = [1, 2, 3].map(position => {
             const known = darts.filter(dart => dart.position === position && typeof dart.onTarget === 'boolean');
             return { position, hits: known.filter(dart => dart.onTarget).length, total: known.length };
@@ -150,7 +165,8 @@ const Statistics = {
             unknownDartVisits: visits.filter(visit => visit.detail !== 'darts').length,
             averageVisit: totals.length ? totals.reduce((sum, visit) => sum + visit.visitPoints, 0) / totals.length : null,
             totalVisits: totals.length,
-            positions
+            positions,
+            checkout
         };
     }
 };
