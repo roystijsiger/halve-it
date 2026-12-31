@@ -1,4 +1,4 @@
-const CACHE_NAME = 'halfit-pwa-v7';
+const CACHE_NAME = 'halfit-pwa-v27';
 const APP_SHELL = [
     './',
     'index.html',
@@ -6,6 +6,16 @@ const APP_SHELL = [
     'img/icon-192.png',
     'img/icon-512.png',
     'css/style.css',
+    'js/domain.js',
+    'js/difficulty.js',
+    'js/database.js',
+    'js/event-bus.js',
+    'js/gamification-config.js',
+    'js/gamification.js',
+    'js/gamification-ui.js',
+    'js/backup.js',
+    'js/player-profiles.js',
+    'js/data-management.js',
     'js/caller.js',
     'js/players.js',
     'js/statistics.js',
@@ -14,9 +24,24 @@ const APP_SHELL = [
     'js/dartboard.js',
     'js/checkout-engine.js',
     'js/checkout.js',
+    'js/x01-bot.js',
+    'js/x01-ghost.js',
+    'js/coach.js',
+    'js/coach-ui.js',
+    'js/career.js',
+    'js/career-ui.js',
     'js/x01.js',
+    'js/survival.js',
+    'js/boss-battle.js',
+    'js/tower-climb.js',
+    'js/combo-rush.js',
+    'js/sniper.js',
+    'js/capture-board.js',
+    'js/treasure-hunt.js',
+    'js/time-attack.js',
     'js/pro-practice.js',
     'js/app.js',
+    'js/game-catalog.js',
     'js/pwa.js'
 ];
 

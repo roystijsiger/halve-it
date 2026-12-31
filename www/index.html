@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: https://ssl.gstatic.com 'unsafe-eval' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; media-src *; img-src 'self' data: content:;">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: https://ssl.gstatic.com 'unsafe-eval' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; media-src *; img-src 'self' data: content: blob:;">
     <meta name="theme-color" content="#101411">
     <title>DartLab</title>
     <link rel="manifest" href="manifest.webmanifest">
@@ -14,47 +14,113 @@
     <div id="app">
         <!-- Game Selection Screen -->
         <div id="gameSelectionScreen" class="screen active">
-            <h1>🎯 DartLab</h1>
-            <p class="subtitle">Kies je speltype</p>
-            
-            <button class="btn-highscores" id="showHighscoresBtn">🏆 Highscores</button>
-            <button class="btn-highscores" id="showStatisticsBtn">📊 Statistieken</button>
-            
-            <div class="selection-actions">
-                <button class="btn-reset" id="resetHighscoresBtn">🗑️ Reset Highscores</button>
-                <button class="btn-reset" id="resetNamesBtn">🗑️ Reset Namen</button>
+            <p id="databaseStartupError" class="database-startup-error" role="alert" hidden></p>
+            <header class="home-header">
+                <div>
+                    <p class="home-eyebrow">OFFLINE DARTS TRAINING</p>
+                    <h1>🎯 DartLab</h1>
+                </div>
+                <button class="settings-open" id="openSettingsBtn" type="button" aria-label="Instellingen">⚙</button>
+            </header>
+
+            <section class="app-section active" id="homeSection" aria-labelledby="homeTitle">
+                <h2 class="section-title" id="homeTitle">Welkom terug</h2>
+                <div class="home-player-bar">
+                    <label for="homePlayerSelect">Actieve speler</label>
+                    <select id="homePlayerSelect"></select>
+                    <button class="btn-secondary" id="homeManagePlayerBtn" type="button">Spelers</button>
+                </div>
+                <section id="homeProgressCard" class="home-progress-card" aria-live="polite">
+                    <div id="homeProgressSummary"></div>
+                    <button class="home-text-link" id="showGamificationBtn" type="button">Alle voortgang bekijken →</button>
+                </section>
+                <section class="home-section-block">
+                    <div class="section-heading">
+                        <h2>Dagmissies</h2>
+                        <button class="home-text-link" data-open-gamification type="button">Alle missies →</button>
+                    </div>
+                    <div id="homeDailyMissions" class="home-daily-missions"></div>
+                </section>
+                <section class="home-section-block">
+                    <div class="section-heading">
+                        <h2>Personal Coach</h2>
+                        <button class="home-text-link" id="homeCoachBtn" type="button">Bekijk je dagadvies →</button>
+                    </div>
+                </section>
+                <section class="home-section-block">
+                    <div class="section-heading">
+                        <h2>Snel starten</h2>
+                        <button class="home-text-link" data-open-section="playSection" type="button">Alle spellen →</button>
+                    </div>
+                    <div id="homeQuickGames" class="home-quick-games"></div>
+                </section>
+                <section id="activeSessionsPanel" class="active-sessions" aria-label="Openstaande spellen" hidden>
+                    <h2>Verder spelen</h2>
+                    <div id="activeSessionsList" class="active-session-list"></div>
+                </section>
+                <section class="home-section-block">
+                    <div class="section-heading">
+                        <h2>Recente activiteit</h2>
+                        <button class="home-text-link" data-open-gamification type="button">Geschiedenis →</button>
+                    </div>
+                    <div id="homeRecentActivity" class="home-recent-activity"></div>
+                </section>
+            </section>
+
+            <section class="app-section" id="playSection" aria-labelledby="playTitle" hidden>
+                <h2 class="section-title" id="playTitle">Spelen</h2>
+                <p class="section-description">Kies een spel en nodig je medespeler uit.</p>
+                <div class="game-selection" id="playGameCatalog"></div>
+            </section>
+
+            <section class="app-section" id="trainingSection" aria-labelledby="trainingTitle" hidden>
+                <h2 class="section-title" id="trainingTitle">Training</h2>
+                <p class="section-description">Werk gericht aan je spel en checkouts.</p>
+                <button class="btn-secondary" id="trainingCoachBtn" type="button">🧭 Personal Coach</button>
+                <div class="game-selection" id="trainingGameCatalog"></div>
+            </section>
+
+            <section class="app-section" id="arcadeSection" aria-labelledby="arcadeTitle" hidden>
+                <h2 class="section-title" id="arcadeTitle">Arcade</h2>
+                <p class="section-description">Korte spellen om je dartsessie af te wisselen.</p>
+                <div class="game-selection" id="arcadeGameCatalog"></div>
+            </section>
+
+            <section class="app-section" id="profileSection" aria-labelledby="profileTitle" hidden>
+                <h2 class="section-title" id="profileTitle">Profiel</h2>
+                <p class="section-description">Bekijk je prestaties, statistieken en spelers.</p>
+                <div class="profile-shortcuts">
+                    <button class="profile-shortcut" id="profileCoachBtn" type="button">🧭 <span>Personal Coach</span></button>
+                    <button class="profile-shortcut" id="showStatisticsBtn" type="button">📊 <span>Statistieken</span></button>
+                    <button class="profile-shortcut" id="showProfileProgressBtn" type="button">🏅 <span>Prestaties &amp; records</span></button>
+                    <button class="profile-shortcut" id="showHighscoresBtn" type="button">🏆 <span>Highscores</span></button>
+                    <button class="profile-shortcut" id="managePlayersBtn" type="button">👤 <span>Spelersprofielen</span></button>
+                </div>
+            </section>
+
+            <nav class="app-navigation" aria-label="Hoofdnavigatie">
+                <button type="button" data-open-section="homeSection" aria-current="page"><span>⌂</span>Home</button>
+                <button type="button" data-open-section="playSection"><span>🎯</span>Spelen</button>
+                <button type="button" data-open-section="trainingSection"><span>◉</span>Training</button>
+                <button type="button" data-open-section="arcadeSection"><span>✦</span>Arcade</button>
+                <button type="button" data-open-section="profileSection"><span>♙</span>Profiel</button>
+            </nav>
+        </div>
+
+        <div id="coachScreen" class="screen career-screen">
+            <div class="checkout-header">
+                <button class="btn-back" id="coachBackBtn" type="button">← Terug</button>
             </div>
+            <h1>🧭 Personal Coach</h1>
+            <div id="coachContent"></div>
+        </div>
 
-            <label class="caller-setting">
-                <input type="checkbox" id="callerSoundEnabled">
-                Caller-geluid
-            </label>
-            
-            <div class="game-selection">
-                <button class="game-card" id="selectHalfItBtn">
-                    <div class="game-icon">🎯</div>
-                    <h2>Half-It</h2>
-                    <p>Verzamel punten in 15 rondes met speciale opdrachten</p>
-                </button>
-                
-                <button class="game-card" id="x01Btn">
-                    <div class="game-icon">🎯</div>
-                    <h2>X01</h2>
-                    <p>Speel 301 of 501 en finish op een dubbel</p>
-                </button>
-
-                <button class="game-card" id="proPracticeBtn" type="button">
-                    <div class="game-icon">🎯</div>
-                    <h2>Practice like a pro</h2>
-                    <p>Kies een prof en speel een van hun oefeningen</p>
-                </button>
-
-                <button class="game-card" id="checkoutTrainerBtn">
-                    <div class="game-icon">🎯</div>
-                    <h2>Checkout Trainer</h2>
-                    <p>Leer checkoutroutes en herstellen na een misser</p>
-                </button>
+        <div id="careerScreen" class="screen career-screen">
+            <div class="checkout-header">
+                <button class="btn-back" id="careerBackBtn" type="button">← Terug</button>
             </div>
+            <h1>🏆 Career Mode</h1>
+            <div id="careerContent"></div>
         </div>
 
         <div id="proPracticeScreen" class="screen checkout-screen">
@@ -84,6 +150,142 @@
                     <label for="proLevel">Niveau</label>
                     <select id="proLevel"></select>
                     <p id="proLevelDescription"></p>
+                </div>
+                <div id="proBobPracticeField" hidden>
+                    <label class="caller-setting">
+                        <input id="proBobContinue" type="checkbox">
+                        Oefenvariant: doorgaan bij nul of lager
+                    </label>
+                </div>
+                <div id="proClockField" hidden>
+                    <label for="proClockTargetType">Doeltype</label>
+                    <select id="proClockTargetType">
+                        <option value="any">Elk vak van het nummer</option>
+                        <option value="single">Singles</option>
+                        <option value="double">Dubbels</option>
+                        <option value="triple">Triples</option>
+                    </select>
+                    <label for="proClockHits">Treffers per doel</label>
+                    <input id="proClockHits" type="number" min="1" max="10" step="1" value="1" inputmode="numeric" required>
+                    <label for="proClockDarts">Dartlimiet (0 = onbeperkt)</label>
+                    <input id="proClockDarts" type="number" min="0" max="10000" step="1" value="0" inputmode="numeric" required>
+                    <label for="proClockMinutes">Tijdslimiet in minuten (0 = onbeperkt)</label>
+                    <input id="proClockMinutes" type="number" min="0" max="180" step="1" value="0" inputmode="numeric" required>
+                    <label class="caller-setting">
+                        <input id="proClockBull" type="checkbox">
+                        Afsluiten met bullseye
+                    </label>
+                </div>
+                <div id="pro121Field" hidden>
+                    <label for="pro121Initial">Startcheckout</label>
+                    <input id="pro121Initial" type="number" min="2" max="501" step="1" value="121" inputmode="numeric" required>
+                    <label for="pro121Maximum">Doelcheckout</label>
+                    <input id="pro121Maximum" type="number" min="2" max="501" step="1" value="170" inputmode="numeric" required>
+                    <label for="pro121Darts">Pijlen per poging</label>
+                    <input id="pro121Darts" type="number" min="1" max="99" step="1" value="9" inputmode="numeric" required>
+                    <label for="pro121Attempts">Maximaal aantal pogingen</label>
+                    <input id="pro121Attempts" type="number" min="1" max="10000" step="1" value="30" inputmode="numeric" required>
+                </div>
+                <div id="proScoringChallengeField" hidden>
+                    <label for="proScoringDarts">Aantal pijlen</label>
+                    <select id="proScoringDarts">
+                        <option value="30">30 pijlen</option>
+                        <option value="60">60 pijlen</option>
+                        <option value="100">100 pijlen</option>
+                    </select>
+                    <label for="proScoringTarget">Scoredoel</label>
+                    <select id="proScoringTarget">
+                        <option value="any">Alle vakken</option>
+                        <option value="20">Alleen 20</option>
+                        <option value="19">Alleen 19</option>
+                        <option value="random">Willekeurig doel per beurt</option>
+                    </select>
+                </div>
+                <div id="proSurvivalField" hidden>
+                    <div id="proBossField" hidden>
+                        <label for="proBoss">Tegenstander</label>
+                        <select id="proBoss"></select>
+                        <p id="proBossDescription"></p>
+                    </div>
+                    <div id="proTowerField" hidden>
+                        <label for="proTowerLength">Torenlengte</label>
+                        <select id="proTowerLength">
+                            <option value="10">10 verdiepingen</option>
+                            <option value="25">25 verdiepingen</option>
+                            <option value="50">50 verdiepingen</option>
+                            <option value="0">Eindeloos</option>
+                        </select>
+                    </div>
+                    <div id="proComboField" hidden>
+                        <label for="proComboRounds">Aantal rondes</label>
+                        <select id="proComboRounds">
+                            <option value="10">10 rondes</option>
+                            <option value="20">20 rondes</option>
+                            <option value="30">30 rondes</option>
+                        </select>
+                    </div>
+                    <div id="proSniperField" hidden>
+                        <label for="proSniperTargets">Aantal doelen</label>
+                        <select id="proSniperTargets">
+                            <option value="10">10 doelen</option>
+                            <option value="20">20 doelen</option>
+                            <option value="30">30 doelen</option>
+                        </select>
+                    </div>
+                    <div id="proTimeAttackField" hidden>
+                        <label for="proTimeAttackMinutes">Speeltijd</label>
+                        <select id="proTimeAttackMinutes">
+                            <option value="2">2 minuten</option>
+                            <option value="5">5 minuten</option>
+                            <option value="10">10 minuten</option>
+                        </select>
+                        <p>Pauzeer de timer om op je gemak pijlen in te voeren; gooi altijd veilig.</p>
+                    </div>
+                    <label for="proSurvivalDifficulty">Moeilijkheid</label>
+                    <select id="proSurvivalDifficulty">
+                        <option value="adaptive">Adaptive</option>
+                        <option value="beginner">Beginner</option>
+                        <option value="amateur">Amateur</option>
+                        <option value="intermediate">Intermediate</option>
+                        <option value="advanced">Advanced</option>
+                        <option value="professional">Professional</option>
+                    </select>
+                    <p id="proSurvivalAdvice" aria-live="polite"></p>
+                    <div id="proSurvivalLivesField">
+                        <label for="proSurvivalLives">Startlevens</label>
+                        <input id="proSurvivalLives" type="number" min="1" max="10" step="1" value="5" inputmode="numeric" required>
+                    </div>
+                </div>
+                <div id="proCaptureField" hidden>
+                    <label for="proCaptureThreshold">Punten om een vak te veroveren</label>
+                    <select id="proCaptureThreshold">
+                        <option value="3">3 punten</option>
+                        <option value="5" selected>5 punten</option>
+                        <option value="7">7 punten</option>
+                    </select>
+                    <label for="proCaptureEnding">Einde van het spel</label>
+                    <select id="proCaptureEnding">
+                        <option value="rounds">Na een aantal rondes</option>
+                        <option value="target">Bij een aantal veroverde vakken</option>
+                        <option value="full">Als alle vakken veroverd zijn</option>
+                    </select>
+                    <div id="proCaptureRoundsField">
+                        <label for="proCaptureRounds">Aantal rondes</label>
+                        <select id="proCaptureRounds">
+                            <option value="5">5 rondes</option>
+                            <option value="10" selected>10 rondes</option>
+                            <option value="20">20 rondes</option>
+                        </select>
+                    </div>
+                    <div id="proCaptureTargetField" hidden>
+                        <label for="proCaptureTarget">Te veroveren vakken</label>
+                        <select id="proCaptureTarget">
+                            <option value="5">5 vakken</option>
+                            <option value="10">10 vakken</option>
+                            <option value="20">20 vakken</option>
+                        </select>
+                    </div>
+                    <p>Single, dubbel en triple tellen als 1, 2 en 3 punten. Raak een vijandelijk vak om eerst zijn verdediging af te breken. Bull en miss tellen niet mee. Een ? in het overzicht betekent dat een vak nog in opbouw is.</p>
                 </div>
                 <div id="proBankerField" hidden>
                     <label for="proBankerPlayers">Aantal spelers</label>
@@ -133,15 +335,36 @@
                     </select>
                 </div>
                 <p id="proSetupNote"></p>
+                <div id="proParticipantFields"></div>
                 <button class="btn-primary" id="proStart" type="button">Start oefening</button>
             </section>
             <section id="proGame" class="x01-card pro-panel" hidden>
                 <p class="checkout-eyebrow" id="proGameTitle"></p>
                 <h2 id="proTarget"></h2>
                 <p id="proProgress" aria-live="polite"></p>
+                <div id="proSurvivalStatus" class="survival-status" hidden>
+                    <label id="proSurvivalHealthLabel" for="proSurvivalHealth">Levens</label>
+                    <progress id="proSurvivalHealth" max="5" value="5"></progress>
+                </div>
+                <div id="proBossStatus" hidden>
+                    <div class="survival-status">
+                        <label id="proBossPlayerHealthLabel" for="proBossPlayerHealth">Speler</label>
+                        <progress id="proBossPlayerHealth"></progress>
+                    </div>
+                    <div class="survival-status">
+                        <label id="proBossHealthLabel" for="proBossHealth">Baas</label>
+                        <progress id="proBossHealth"></progress>
+                    </div>
+                </div>
                 <p id="proMessage" role="status" aria-live="polite"></p>
+                <div id="proCaptureBoard" class="capture-board" role="list" aria-label="Overzicht van de vakken" hidden></div>
                 <div id="proInput">
                     <p>Voer iedere geworpen pijl in:</p>
+                    <div id="proSurvivalInputModes" class="survival-input-modes" role="group" aria-label="Kies segment" hidden>
+                        <button class="x01-secondary" type="button" data-survival-input="single" aria-pressed="true">Single</button>
+                        <button class="x01-secondary" type="button" data-survival-input="double" aria-pressed="false">Dubbel</button>
+                        <button class="x01-secondary" type="button" data-survival-input="triple" aria-pressed="false">Triple</button>
+                    </div>
                     <div id="proRaceField" hidden>
                         <label for="proRaceTarget">Dubbel waarop je mikt</label>
                         <select id="proRaceTarget"></select>
@@ -155,6 +378,7 @@
                         <button class="x01-key x01-special miss" type="button" data-pro-dart data-label="Miss">MISS <small>0</small></button>
                     </div>
                     <button class="x01-secondary" id="proUndo" type="button">⌫ Laatste pijl wissen</button>
+                    <button class="x01-secondary" id="proTimeAttackPause" type="button" hidden>Timer pauzeren</button>
                 </div>
                 <button class="btn-secondary" id="proStop" type="button">Oefening beëindigen</button>
                 <button class="btn-primary" id="proAgain" type="button" hidden>Nieuwe oefening</button>
@@ -165,6 +389,13 @@
             <div class="x01-topbar">
                 <button class="btn-back" id="x01BackBtn">← Terug</button>
                 <h1>X01</h1>
+                <div class="x01-match-heading">
+                    <div>
+                        <p class="x01-eyebrow" id="x01MatchFormat">501 · First to 3 legs</p>
+                        <h1 id="x01MatchProgress">Leg 1</h1>
+                    </div>
+                    <button class="btn-secondary x01-new-game" id="x01NewGame" type="button" aria-label="Nieuw X01 spel">↻</button>
+                </div>
             </div>
 
             <section id="x01Setup" class="x01-setup-panel">
@@ -193,20 +424,70 @@
                     <p class="x01-format-summary" id="x01FormatSummary"></p>
                     <label>Speler links</label>
                     <div id="x01PlayerField1"></div>
-                    <label>Speler rechts</label>
-                    <div id="x01PlayerField2"></div>
+                    <label for="x01Opponent">Tegenstander</label>
+                    <select id="x01Opponent">
+                        <option value="human">Lokale speler</option>
+                        <option value="bot">Computer</option>
+                        <option value="ghost">Ghost Player</option>
+                    </select>
+                    <div id="x01HumanOpponent">
+                        <label>Speler rechts</label>
+                        <div id="x01PlayerField2"></div>
+                    </div>
+                    <div id="x01BotOptions" hidden>
+                        <label for="x01BotDifficulty">Botniveau</label>
+                        <select id="x01BotDifficulty">
+                            <option value="adaptive">Adaptive</option>
+                            <option value="beginner">Beginner</option>
+                            <option value="amateur">Amateur</option>
+                            <option value="intermediate">Intermediate</option>
+                            <option value="advanced">Advanced</option>
+                            <option value="professional">Professional</option>
+                            <option value="custom">Aangepast</option>
+                        </select>
+                        <div id="x01BotCustom" hidden>
+                            <label for="x01BotAverage">Richtgemiddelde per drie pijlen</label>
+                            <input id="x01BotAverage" type="number" min="15" max="120" value="60">
+                            <label for="x01BotTriple">Triple-nauwkeurigheid (%)</label>
+                            <input id="x01BotTriple" type="number" min="0" max="60" value="20">
+                            <label for="x01BotDouble">Dubbel-nauwkeurigheid (%)</label>
+                            <input id="x01BotDouble" type="number" min="0" max="100" value="23">
+                            <label for="x01BotConsistency">Single-nauwkeurigheid (%)</label>
+                            <input id="x01BotConsistency" type="number" min="0" max="100" value="56">
+                            <label for="x01BotVariance">Vormverschil per beurt (%)</label>
+                            <input id="x01BotVariance" type="number" min="0" max="20" value="7">
+                            <label for="x01BotStrategy">Checkoutstrategie</label>
+                            <select id="x01BotStrategy">
+                                <option value="standard">Gebruik checkoutroutes</option>
+                                <option value="scoring">Eerst scoren</option>
+                            </select>
+                            <label for="x01BotPreferredDouble">Favoriete dubbel</label>
+                            <select id="x01BotPreferredDouble">
+                                <option value="D20">D20</option>
+                                <option value="D16">D16</option>
+                                <option value="D18">D18</option>
+                                <option value="DBull">Bullseye</option>
+                            </select>
+                            <p>Het gemiddelde is een richtwaarde, geen garantie. Triple-nauwkeurigheid en gemiddelde moeten bij elkaar passen.</p>
+                        </div>
+                        <label for="x01BotDelay">Wachttijd per botbeurt</label>
+                        <select id="x01BotDelay">
+                            <option value="0">Direct</option>
+                            <option value="1000" selected>1 seconde</option>
+                            <option value="3000">3 seconden</option>
+                            <option value="5000">5 seconden</option>
+                        </select>
+                    </div>
+                    <div id="x01GhostOptions" hidden>
+                        <label for="x01GhostLeg">Eerder gespeelde leg</label>
+                        <select id="x01GhostLeg" disabled></select>
+                        <p id="x01GhostHint">Kies een opgeslagen speler en een volledig opgeslagen, gewonnen leg met dezelfde startscore. Je speelt één leg en begint zelf.</p>
+                    </div>
                     <button class="btn-primary" type="submit">Start X01</button>
                 </form>
             </section>
 
             <section id="x01Match" class="x01-match hidden">
-                <div class="x01-match-heading">
-                    <div>
-                        <p class="x01-eyebrow" id="x01MatchFormat">501 · First to 3 legs</p>
-                        <h1 id="x01MatchProgress">Leg 1</h1>
-                    </div>
-                </div>
-
                 <div class="x01-scoreboard" aria-label="Tussenstand">
                     <article class="x01-card x01-player-card" id="x01PlayerCard0">
                         <div class="x01-card-top">
@@ -301,7 +582,6 @@
                 <p id="x01Status" class="x01-status" role="status" aria-live="polite"></p>
 
                 <button class="btn-primary x01-next-leg hidden" id="x01NextLeg" type="button">Volgende leg</button>
-                <button class="btn-secondary x01-new-game" id="x01NewGame" type="button">Nieuw X01 spel</button>
             </section>
         </div>
 
@@ -322,6 +602,13 @@
                 <p>2–170 punten · bedenk je route en leer herstellen na een misser.</p>
             </div>
 
+            <div id="checkoutTrainerSetup" class="x01-card">
+                <label>Speler</label>
+                <div id="checkoutPlayerField"></div>
+                <button class="btn-primary" id="checkoutStartBtn" type="button">Training starten</button>
+            </div>
+
+            <div id="checkoutTrainerGame" hidden>
             <div class="checkout-mode-selector" role="group" aria-label="Aantal darts">
                 <button class="checkout-mode-button" id="checkoutMode1" type="button" aria-pressed="false">1 dart</button>
                 <button class="checkout-mode-button active" id="checkoutMode2" type="button" aria-pressed="true">2 darts</button>
@@ -371,6 +658,7 @@
                 <button class="btn-primary checkout-next hidden" id="checkoutNextBtn">Volgende vraag</button>
             </section>
             <p class="checkout-notation">S = single · D = dubbel · T = triple · Tops = D20</p>
+            </div>
         </div>
 
         <!-- Setup Screen -->
@@ -581,12 +869,14 @@
                     
                     <h4>Types opdrachten:</h4>
                     <ul>
+                        <li><strong>Even/oneven</strong>: Het nummer van het vak moet even of oneven zijn; dubbels en triples tellen ook.</li>
                         <li><strong>Kleur</strong>: Minimaal 1 worp in die kleur (wit/zwart/rood/groen)</li>
                         <li><strong>Volgorde</strong>: Alle 3 worpen in specifieke kleurvolgorde</li>
                         <li><strong>Dubbels</strong>: Gooi 1, 2 of 3 dubbels</li>
                         <li><strong>Triples</strong>: Gooi 1, 2 of 3 triples</li>
                         <li><strong>Specifiek</strong>: Gooi een specifieke dubbel of triple</li>
                     </ul>
+                    <p>Bij even/oneven-, kleur-, dubbel- en tripleopdrachten zijn verkeerde vakken op het digitale dartbord uitgeschakeld. Gebruik MISS voor een treffer buiten het doel.</p>
                     
                     <p>✅ <strong>Gelukt?</strong> Je krijgt de som van je worpen erbij<br>
                     ❌ <strong>Mislukt?</strong> Je score wordt <strong>gehalveerd</strong>!</p>
@@ -617,6 +907,150 @@
                 </div>
                 <div class="modal-body">
                     <div id="highscoreList" class="highscore-list"></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="playerProfilesModal" class="modal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2>👤 Spelersprofielen</h2>
+                    <button class="btn-close" id="closePlayerProfilesBtn" aria-label="Sluiten">&times;</button>
+                </div>
+                <div class="modal-body">
+                    <div id="playerProfileList" aria-live="polite"></div>
+                    <form id="playerProfileForm">
+                        <label for="playerProfileName">Weergavenaam</label>
+                        <input id="playerProfileName" type="text" maxlength="24" required>
+                        <span>Profielfoto (optioneel)</span>
+                        <div class="profile-photo-preview" id="playerProfilePhotoPreview" aria-live="polite"></div>
+                        <div class="profile-photo-actions">
+                            <label class="btn-secondary profile-photo-choice">📷 Foto maken
+                                <input class="profile-photo-input" id="playerProfileCamera" type="file" accept="image/*" capture="user">
+                            </label>
+                            <label class="btn-secondary profile-photo-choice">🖼 Foto kiezen
+                                <input class="profile-photo-input" id="playerProfileGallery" type="file" accept="image/*">
+                            </label>
+                            <button class="btn-secondary" id="removePlayerPhotoBtn" type="button" hidden>Foto verwijderen</button>
+                        </div>
+                        <p class="profile-photo-note">De foto wordt verkleind en alleen lokaal opgeslagen.</p>
+                        <button class="btn-primary" id="savePlayerProfileBtn" type="submit">Profiel toevoegen</button>
+                        <button class="btn-secondary" id="cancelPlayerProfileEditBtn" type="button" hidden>Annuleren</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div id="gamificationModal" class="modal">
+            <div class="modal-content gamification-modal-content">
+                <div class="modal-header">
+                    <h2>📈 Voortgang</h2>
+                    <button class="btn-close" id="closeGamificationBtn" aria-label="Sluiten">&times;</button>
+                </div>
+                <div class="modal-body gamification-content" id="gamificationContent">
+                    <label for="gamificationPlayer">Speler</label>
+                    <select id="gamificationPlayer"></select>
+                    <section id="gamificationSummary" class="gamification-summary" aria-live="polite"></section>
+                    <section>
+                        <h3>XP-geschiedenis</h3>
+                        <div id="gamificationXpHistory"></div>
+                    </section>
+                    <section>
+                        <h3>Missies</h3>
+                        <div id="gamificationMissions" class="gamification-missions"></div>
+                        <div id="gamificationMissionHistory" class="progress-mission-history"></div>
+                    </section>
+                    <section>
+                        <h3>Prestaties</h3>
+                        <label for="achievementCategory">Categorie</label>
+                        <select id="achievementCategory">
+                            <option value="">Alle categorieën</option>
+                        </select>
+                        <div id="gamificationAchievements" class="gamification-achievements"></div>
+                    </section>
+                    <section>
+                        <h3>Persoonlijke records</h3>
+                        <div id="gamificationRecords"></div>
+                    </section>
+                    <section>
+                        <h3>Activiteit · laatste 28 dagen</h3>
+                        <div id="gamificationCalendar" class="gamification-calendar" aria-label="Activiteitskalender"></div>
+                    </section>
+                    <section>
+                        <h3>Cosmetische beloningen</h3>
+                        <div id="gamificationUnlockables"></div>
+                    </section>
+                    <section>
+                        <h3>Meldingen</h3>
+                        <div id="gamificationNotifications"></div>
+                    </section>
+                </div>
+            </div>
+        </div>
+
+        <div id="settingsModal" class="modal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2>⚙ Instellingen</h2>
+                    <button class="btn-close" id="closeSettingsBtn" aria-label="Sluiten">&times;</button>
+                </div>
+                <div class="modal-body settings-content">
+                    <section>
+                        <h3>Spel</h3>
+                        <label class="caller-setting settings-caller">
+                            <input type="checkbox" id="callerSoundEnabled">
+                            Caller-geluid
+                        </label>
+                        <label for="settingsPlayer">Standaardinvoer voor speler</label>
+                        <select id="settingsPlayer"></select>
+                        <label for="settingsX01Input">X01-invoer</label>
+                        <select id="settingsX01Input">
+                            <option value="manual">Score typen</option>
+                            <option value="keyboard">Dartkeyboard</option>
+                            <option value="dartboard">Dartbord</option>
+                        </select>
+                        <label for="settingsHalfItInput">Half-It-invoer</label>
+                        <select id="settingsHalfItInput">
+                            <option value="buttons">Knoppen</option>
+                            <option value="dartboard">Dartbord</option>
+                        </select>
+                        <p class="settings-note">De invoervoorkeur wordt per speler bewaard. Je kunt tijdens het spel altijd wisselen.</p>
+                    </section>
+                    <section>
+                        <h3>Meldingen</h3>
+                        <label class="gamification-setting">
+                            <input id="gamificationNotificationsEnabled" type="checkbox">
+                            Toon meldingen na een voltooide sessie
+                        </label>
+                    </section>
+                    <section>
+                        <h3>Spelers en gegevens</h3>
+                        <button class="btn-secondary" id="managePlayersSettingsBtn" type="button">Spelersprofielen beheren</button>
+                        <button class="btn-secondary" id="manageDataBtn" type="button">Backup &amp; herstel</button>
+                    </section>
+                    <section class="settings-destructive">
+                        <h3>Gegevens wissen</h3>
+                        <p>Deze acties kunnen niet ongedaan worden gemaakt. Een bevestiging is vereist.</p>
+                        <button class="btn-reset" id="resetHighscoresBtn" type="button">Reset highscores</button>
+                        <button class="btn-reset" id="resetStatisticsBtn" type="button">Reset statistieken</button>
+                        <button class="btn-reset" id="resetNamesBtn" type="button">Verwijder alle spelersprofielen</button>
+                    </section>
+                </div>
+            </div>
+        </div>
+
+        <div id="dataManagementModal" class="modal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2>💾 Lokale backup</h2>
+                    <button class="btn-close" id="closeDataManagementBtn" aria-label="Sluiten">&times;</button>
+                </div>
+                <div class="modal-body">
+                    <p>Exporteer of herstel je lokale spelers, wedstrijden, statistieken, voortgang en instellingen.</p>
+                    <button class="btn-primary" id="exportBackupBtn" type="button">Backup downloaden</button>
+                    <label for="importBackupFile">Backupbestand (.json)</label>
+                    <input id="importBackupFile" type="file" accept="application/json,.json">
+                    <button class="btn-secondary" id="importBackupBtn" type="button">Backup herstellen</button>
                 </div>
             </div>
         </div>
@@ -654,7 +1088,6 @@
                         <p class="statistics-note">Alleen nieuwe pijlen met een bordlocatie verschijnen op de heatmap. De MISS-knop en oudere invoer hebben geen locatie. Pijlen buiten het scorebord worden niet op de kaart getekend.</p>
                     </section>
                     <p class="statistics-note">Statistieken worden vanaf nu op dit apparaat bewaard en zijn gekoppeld aan de ingevoerde spelersnaam. Bij een beurttotaal zijn de pijlen onbekend. Doelpercentages tellen alleen pijlen met een bekend doel. Het gemiddelde gebruikt het ingevoerde totaal vóór halvering of bust; een gemist Half-It-doel telt daarin als 0.</p>
-                    <button class="btn-reset" id="resetStatisticsBtn" type="button">🗑️ Reset statistieken</button>
                 </div>
             </div>
         </div>
@@ -668,16 +1101,41 @@
     </div>
 
     <script src="cordova.js"></script>
+    <script src="js/domain.js"></script>
+    <script src="js/difficulty.js"></script>
+    <script src="js/database.js"></script>
+    <script src="js/event-bus.js"></script>
+    <script src="js/gamification-config.js"></script>
+    <script src="js/gamification.js"></script>
+    <script src="js/backup.js"></script>
     <script src="js/caller.js"></script>
     <script src="js/players.js"></script>
+    <script src="js/player-profiles.js"></script>
+    <script src="js/data-management.js"></script>
     <script src="js/statistics.js"></script>
     <script src="js/game.js"></script>
     <script src="js/dart-keyboard.js"></script>
     <script src="js/dartboard.js"></script>
     <script src="js/checkout-engine.js"></script>
     <script src="js/checkout.js"></script>
+    <script src="js/x01-bot.js"></script>
+    <script src="js/x01-ghost.js"></script>
+    <script src="js/coach.js"></script>
+    <script src="js/coach-ui.js"></script>
+    <script src="js/career.js"></script>
+    <script src="js/career-ui.js"></script>
     <script src="js/x01.js"></script>
+    <script src="js/survival.js"></script>
+    <script src="js/boss-battle.js"></script>
+    <script src="js/tower-climb.js"></script>
+    <script src="js/combo-rush.js"></script>
+    <script src="js/sniper.js"></script>
+    <script src="js/capture-board.js"></script>
+    <script src="js/treasure-hunt.js"></script>
+    <script src="js/time-attack.js"></script>
     <script src="js/pro-practice.js"></script>
+    <script src="js/gamification-ui.js"></script>
+    <script src="js/game-catalog.js"></script>
     <script src="js/app.js"></script>
     <script src="js/pwa.js"></script>
 </body>

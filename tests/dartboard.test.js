@@ -16,6 +16,7 @@ test('maps all board sectors and scoring rings to darts', () => {
             assert.deepEqual(Dartboard.hit(...point(radius, index * 18)), {
                 label: `${prefix}${number}`, points: number * multiplier, isDouble: multiplier === 2
             });
+
         }
     });
     assert.deepEqual(Dartboard.hit(200, 200), { label: 'DBull', points: 50, isDouble: true });
@@ -25,6 +26,25 @@ test('maps all board sectors and scoring rings to darts', () => {
     assert.equal(Dartboard.hit(...point(100, 9.1)).label, 'T1');
     assert.equal(Dartboard.hit(200, 101).label, 'T20');
     assert.equal(Dartboard.hit(200, 92).label, 'S20');
+});
+
+test('target filter dims and restores segments on both board and magnifier', () => {
+    const makeSegment = label => ({
+        getAttribute: () => label,
+        classList: { toggle(name, value) { this[name] = value; } }
+    });
+    const main = [makeSegment('S1'), makeSegment('D2')];
+    const zoom = [makeSegment('S1'), makeSegment('D2')];
+    const board = Object.create(Dartboard.prototype);
+    board.board = { querySelectorAll: () => main };
+    board.zoom = { querySelectorAll: () => zoom };
+    board.setTargetFilter(label => label === 'D2');
+    assert.equal(main[0].classList['dartboard-off-target'], true);
+    assert.equal(main[1].classList['dartboard-off-target'], false);
+    assert.equal(zoom[0].classList['dartboard-off-target'], true);
+    board.setTargetFilter(null);
+    assert.equal(main[0].classList['dartboard-off-target'], false);
+    assert.equal(zoom[0].classList['dartboard-off-target'], false);
 });
 
 test('dragging tracks the pointer and cancellation does not add a dart', () => {

@@ -2,14 +2,36 @@ const Caller = {
     storageKey: 'callerSoundEnabled',
     enabled: true,
     audio: null,
+    store: null,
+
+    async initialize(store) {
+        this.store = store;
+        await this.loadSetting();
+    },
+
+    async loadSetting() {
+        if (!this.store) return;
+        const setting = await this.store.get('settings', this.storageKey);
+        this.enabled = setting ? setting.value !== 'false' : true;
+        const toggle = document.getElementById('callerSoundEnabled');
+        if (toggle) toggle.checked = this.enabled;
+        if (!this.enabled) this.stop();
+    },
 
     init() {
         const toggle = document.getElementById('callerSoundEnabled');
-        this.enabled = localStorage.getItem(this.storageKey) !== 'false';
+        if (!this.store) this.enabled = localStorage.getItem(this.storageKey) !== 'false';
         toggle.checked = this.enabled;
         toggle.addEventListener('change', () => {
             this.enabled = toggle.checked;
-            localStorage.setItem(this.storageKey, String(this.enabled));
+            if (this.store) {
+                this.store.put('settings', { key: this.storageKey, value: String(this.enabled) }).catch(error => {
+                    console.error('Caller-instelling kon niet worden opgeslagen:', error);
+                    showToast('Caller-instelling kon niet worden opgeslagen.', 'error');
+                });
+            } else {
+                localStorage.setItem(this.storageKey, String(this.enabled));
+            }
             if (!this.enabled) this.stop();
         });
     },

@@ -1,6 +1,12 @@
 // Half-It Darts App Controller
 
 let game = null;
+let dartLabStore = null;
+let dartLabEvents = null;
+let dartLabGamification = null;
+let dartLabGamificationUI = null;
+let dartLabGameCatalog = null;
+let appInitialization = null;
 let currentColorSequenceInput = [];
 let currentThrows = [null, null, null];
 let currentThrowDarts = [null, null, null];
@@ -9,6 +15,12 @@ let halfItStatisticsGameId = null;
 let halfItBoardMode = false;
 let halfItDartboard = null;
 let specialBoardIndex = 0;
+let halfItCheckpointWrite = Promise.resolve();
+let checkoutTrainerController = null;
+let x01GameController = null;
+let dartLabCareerController = null;
+let dartLabCoachController = null;
+let proPracticeController = null;
 
 // Wacht tot device ready is
 document.addEventListener('deviceready', onDeviceReady, false);
@@ -24,21 +36,199 @@ if (typeof cordova === 'undefined') {
 }
 
 function initApp() {
-    Caller.init();
-    game = new HalfItGame();
-    const checkoutTrainer = new CheckoutTrainer();
-    checkoutTrainer.init();
-    const x01Game = new X01Game();
-    x01Game.init();
-    halfItDartboard = new Dartboard(document.getElementById('halfItDartboardWrap'), selectHalfItBoardDart);
-    Dartboard.draw(document.getElementById('heatmapBoard'));
-    const proPractice = new ProPractice();
-    proPractice.init();
-    setupEventListeners();
-    updatePlayerNameInputs();
+    if (appInitialization) return appInitialization;
+    appInitialization = (async () => {
+        try {
+            dartLabStore = await DartLabDatabase.Store.open();
+            dartLabEvents = new DartLabEventBus(dartLabStore);
+            await PlayerNames.initialize(dartLabStore);
+            await Statistics.initialize(dartLabStore, dartLabEvents);
+            await Caller.initialize(dartLabStore);
+            dartLabGamification = new DartLabGamification(dartLabStore, dartLabEvents);
+            await dartLabGamification.init();
+            dartLabGameCatalog = new DartLabGameCatalogController(dartLabStore);
+            await dartLabGameCatalog.init();
+        } catch (error) {
+            console.error('DartLab kon niet worden gestart:', error);
+            const panel = document.getElementById('databaseStartupError');
+            panel.hidden = false;
+            panel.textContent = `Lokale gegevens konden niet veilig worden geopend. Er is niets verwijderd. ${error.message}`;
+            return;
+        }
+        Caller.init();
+        game = new HalfItGame();
+        checkoutTrainerController = new CheckoutTrainer();
+        checkoutTrainerController.init();
+        x01GameController = new X01Game();
+        x01GameController.init();
+        dartLabCareerController = new DartLabCareerController(dartLabStore);
+        dartLabCareerController.init();
+        dartLabCoachController = new DartLabCoachController(dartLabStore);
+        dartLabCoachController.init();
+        halfItDartboard = new Dartboard(document.getElementById('halfItDartboardWrap'), selectHalfItBoardDart);
+        Dartboard.draw(document.getElementById('heatmapBoard'));
+        proPracticeController = new ProPractice();
+        proPracticeController.init();
+        const profileManager = new PlayerProfiles();
+        profileManager.init();
+        dartLabGamificationUI = new DartLabGamificationUI(dartLabGamification, dartLabStore);
+        dartLabGamificationUI.init();
+        window.dartLabGamificationUI = dartLabGamificationUI;
+        await dartLabGamificationUI.refreshHome();
+        window.addEventListener('playerprofileschanged', () => {
+            Promise.all(PlayerNames.profiles.map(profile => dartLabGamification.ensurePlayer(profile)))
+                .catch(error => {
+                    console.error('Spelersvoortgang kon niet worden klaargezet:', error);
+                    showToast('Spelersvoortgang kon niet worden klaargezet.', 'error');
+                });
+        });
+        new DataManagement(dartLabStore, dartLabEvents).init();
+        setupEventListeners();
+        updatePlayerNameInputs();
+        await refreshActiveSessions();
+    })();
+    return appInitialization;
+}
+
+async function refreshActiveSessions() {
+    const panel = document.getElementById('activeSessionsPanel');
+    const list = document.getElementById('activeSessionsList');
+    if (!dartLabStore || !panel || !list) return;
+    try {
+        const sessions = await dartLabStore.listActiveSessions();
+        list.replaceChildren();
+        panel.hidden = sessions.length === 0;
+        const names = {
+            'half-it': 'Half-It',
+            x01: 'X01',
+            'pro-practice': 'Practice Like a Pro',
+            'checkout-trainer': 'Checkout Trainer',
+            survival: 'Survival',
+            'boss-battle': 'Boss Battle',
+            'tower-climb': 'Tower Climb',
+            'combo-rush': 'Combo Rush',
+            sniper: 'Sniper',
+            'capture-board': 'Capture the Board',
+            'treasure-hunt': 'Treasure Hunt',
+            'time-attack': 'Time Attack'
+        };
+        sessions.forEach(session => {
+            const checkpoint = session.checkpoint;
+            const resumable = checkpoint && checkpoint.version === 1 &&
+                checkpoint.gameMode === session.gameMode && checkpoint.state &&
+                Object.prototype.hasOwnProperty.call(names, session.gameMode);
+            const item = document.createElement('article');
+            item.className = 'active-session';
+            const description = document.createElement('div');
+            const title = document.createElement('strong');
+            title.textContent = session.metadata && session.metadata.career
+                ? 'Career Mode · X01' : names[session.gameMode] || 'Onbekend spel';
+            const detail = document.createElement('p');
+            detail.textContent = resumable
+                ? `Opgeslagen ${new Date(checkpoint.savedAt).toLocaleString()}`
+                : 'Deze oudere of ongeldige sessie heeft geen hervatbare spelstatus.';
+            description.append(title, detail);
+            const actions = document.createElement('div');
+            actions.className = 'active-session-actions';
+            if (resumable) {
+                const resume = document.createElement('button');
+                resume.type = 'button';
+                resume.className = 'btn-primary';
+                resume.textContent = 'Hervatten';
+                resume.addEventListener('click', () => resumeGameSession(session));
+                actions.appendChild(resume);
+            }
+            const abandon = document.createElement('button');
+            abandon.type = 'button';
+            abandon.className = 'btn-secondary';
+            abandon.textContent = 'Als afgebroken markeren';
+            abandon.addEventListener('click', () => abandonActiveSession(session));
+            actions.appendChild(abandon);
+            item.append(description, actions);
+            list.appendChild(item);
+        });
+    } catch (error) {
+        console.error('Openstaande spellen konden niet worden geladen:', error);
+        showToast('Openstaande spellen konden niet worden geladen.', 'error');
+    }
+}
+
+async function resumeGameSession(session) {
+    try {
+        const checkpoint = session.checkpoint;
+        if (!checkpoint || checkpoint.version !== 1 || checkpoint.gameMode !== session.gameMode) {
+            throw new Error('Deze sessie heeft geen ondersteunde spelstatus om te hervatten.');
+        }
+        if (session.gameMode === 'half-it') {
+            await resumeHalfItSession(session, checkpoint);
+        } else if (session.gameMode === 'x01') {
+            await x01GameController.resume(session, checkpoint);
+        } else if (['pro-practice', 'survival', 'boss-battle', 'tower-climb', 'combo-rush', 'sniper', 'capture-board', 'treasure-hunt', 'time-attack'].includes(session.gameMode)) {
+            await proPracticeController.resume(session, checkpoint);
+        } else if (session.gameMode === 'checkout-trainer') {
+            await checkoutTrainerController.resume(session, checkpoint);
+        } else {
+            throw new Error('Deze spelmodus kan niet worden hervat.');
+        }
+    } catch (error) {
+        console.error('Spelsessie kon niet worden hervat:', error);
+        showToast(error.message || 'Spelsessie kon niet worden hervat.', 'error');
+    }
+}
+
+async function abandonActiveSession(session) {
+    if (!confirm('Deze openstaande sessie als afgebroken markeren?')) return;
+    try {
+        const event = await dartLabStore.finishSession(session.id, 'abandoned', [], 'game.abandoned');
+        if (event) await dartLabEvents.dispatchPersisted(event);
+        await refreshActiveSessions();
+    } catch (error) {
+        console.error('Openstaande sessie kon niet worden afgesloten:', error);
+        showToast('De sessie kon niet als afgebroken worden opgeslagen.', 'error');
+    }
 }
 
 function setupEventListeners() {
+    window.addEventListener('playerprofileschanged', updatePlayerNameInputs);
+    window.addEventListener('playerprofileschanged', () => refreshInputSettings()
+        .catch(error => showSettingsError('Invoervoorkeuren konden niet worden geladen.', error)));
+    window.addEventListener('activeplayerchanged', () => refreshInputSettings()
+        .catch(error => showSettingsError('Invoervoorkeuren konden niet worden geladen.', error)));
+    document.querySelectorAll('[data-open-section]').forEach(button => {
+        button.addEventListener('click', () => openAppSection(button.dataset.openSection));
+    });
+    document.querySelectorAll('[data-open-gamification]').forEach(button => {
+        button.addEventListener('click', () => dartLabGamificationUI.open()
+            .catch(error => showToast(error.message || 'Voortgang kon niet worden geopend.', 'error')));
+    });
+    document.getElementById('showProfileProgressBtn').addEventListener('click', () =>
+        document.getElementById('showGamificationBtn').click());
+    document.getElementById('homeManagePlayerBtn').addEventListener('click', () =>
+        document.getElementById('managePlayersBtn').click());
+    document.getElementById('managePlayersSettingsBtn').addEventListener('click', () => {
+        closeSettings();
+        document.getElementById('managePlayersBtn').click();
+    });
+    document.getElementById('openSettingsBtn').addEventListener('click', openSettings);
+    document.getElementById('closeSettingsBtn').addEventListener('click', closeSettings);
+    document.getElementById('settingsModal').addEventListener('click', event => {
+        if (event.target.id === 'settingsModal') closeSettings();
+    });
+    document.getElementById('settingsPlayer').addEventListener('change', () =>
+        refreshInputSettings().catch(error => showSettingsError('Invoervoorkeuren konden niet worden geladen.', error)));
+    document.getElementById('settingsX01Input').addEventListener('change', () =>
+        saveInputSetting('x01', document.getElementById('settingsX01Input').value));
+    document.getElementById('settingsHalfItInput').addEventListener('change', () =>
+        saveInputSetting('half-it', document.getElementById('settingsHalfItInput').value));
+    document.getElementById('settingsModal').addEventListener('click', event => {
+        if (event.target.closest('#manageDataBtn')) {
+            closeSettings();
+            document.getElementById('dataManagementModal').classList.add('active');
+        }
+    });
+    document.getElementById('resetStatisticsBtn').addEventListener('click', closeSettings);
+    refreshInputSettings().catch(error => showSettingsError('Invoervoorkeuren konden niet worden geladen.', error));
+
     // Game selection screen
     document.getElementById('selectHalfItBtn').addEventListener('click', selectHalfIt);
     document.getElementById('backToSelectionBtn').addEventListener('click', () => showScreen('gameSelectionScreen'));
@@ -119,6 +309,76 @@ function setupEventListeners() {
     
     // Results screen
     document.getElementById('newGameBtn').addEventListener('click', () => showScreen('gameSelectionScreen'));
+}
+
+function openAppSection(sectionId) {
+    const section = document.getElementById(sectionId);
+    if (!section || !section.classList.contains('app-section')) return;
+    document.querySelectorAll('#gameSelectionScreen .app-section').forEach(item => {
+        const isActive = item === section;
+        item.hidden = !isActive;
+        item.classList.toggle('active', isActive);
+    });
+    document.querySelectorAll('.app-navigation [data-open-section]').forEach(button => {
+        if (button.dataset.openSection === sectionId) button.setAttribute('aria-current', 'page');
+        else button.removeAttribute('aria-current');
+    });
+    window.scrollTo(0, 0);
+}
+
+function openSettings() {
+    refreshInputSettings().catch(error =>
+        showSettingsError('Instellingen konden niet worden geladen.', error));
+    document.getElementById('settingsModal').classList.add('active');
+}
+
+function closeSettings() {
+    document.getElementById('settingsModal').classList.remove('active');
+}
+
+async function refreshInputSettings() {
+    const playerSelect = document.getElementById('settingsPlayer');
+    if (!playerSelect) return;
+    const profiles = PlayerNames.profiles.filter(profile => profile.kind !== 'ai');
+    const notificationSetting = await dartLabStore.get('settings', 'gamificationNotificationsEnabled');
+    document.getElementById('gamificationNotificationsEnabled').checked =
+        !notificationSetting || notificationSetting.value !== false;
+    const selectedId = playerSelect.value || dartLabGamificationUI.activePlayerId;
+    playerSelect.replaceChildren();
+    profiles.forEach(profile => {
+        const option = document.createElement('option');
+        option.value = profile.id;
+        option.textContent = profile.displayName;
+        playerSelect.appendChild(option);
+    });
+    const selected = profiles.find(profile => profile.id === selectedId) || profiles[0];
+    if (!selected) {
+        playerSelect.disabled = true;
+        document.getElementById('settingsX01Input').disabled = true;
+        document.getElementById('settingsHalfItInput').disabled = true;
+        return;
+    }
+    playerSelect.disabled = false;
+    playerSelect.value = selected.id;
+    const x01Input = document.getElementById('settingsX01Input');
+    const halfItInput = document.getElementById('settingsHalfItInput');
+    x01Input.disabled = false;
+    halfItInput.disabled = false;
+    x01Input.value = PlayerNames.getInputMode(selected.displayName, 'x01') || 'manual';
+    halfItInput.value = PlayerNames.getInputMode(selected.displayName, 'half-it') || 'buttons';
+}
+
+async function saveInputSetting(gameMode, inputMode) {
+    const playerId = document.getElementById('settingsPlayer').value;
+    const profile = PlayerNames.profiles.find(item => item.id === playerId);
+    if (!profile) return;
+    const saved = await PlayerNames.saveInputMode(profile.displayName, gameMode, inputMode);
+    if (saved) showToast('Invoervoorkeur opgeslagen.');
+}
+
+function showSettingsError(message, error) {
+    console.error(message, error);
+    showToast(message, 'error');
 }
 
 function updatePlayerNameInputs() {
@@ -208,18 +468,131 @@ function backToSetup() {
     showScreen('setupScreen');
 }
 
-function startGame() {
+async function startGame() {
     // Game is al geinitialiseerd in showMissionPreview
-    // Spelersnamen opslaan
-    PlayerNames.saveAll(game.players.map(p => p.name));
-    game.players.forEach(player => {
-        player.inputMode = PlayerNames.getInputMode(player.name, 'half-it') || 'buttons';
-    });
-    halfItStatisticsGameId = Statistics.newGameId();
+    if (!dartLabStore) {
+        PlayerNames.saveAll(game.players.map(player => player.name));
+        game.players.forEach(player => {
+            player.inputMode = PlayerNames.getInputMode(player.name, 'half-it') || 'buttons';
+        });
+        halfItStatisticsGameId = Statistics.newGameId();
+        showScreen('gameScreen');
+        updateGameScreen();
+        Caller.start();
+        return;
+    }
+    try {
+        const players = await PlayerNames.saveAll(game.players.map(player => player.name));
+        game.players.forEach((player, index) => {
+            player.playerId = players[index].id;
+            player.inputMode = PlayerNames.getInputMode(player.name, 'half-it') || 'buttons';
+        });
+        const started = await dartLabStore.startSession('half-it', {
+            difficulty: game.difficulty,
+            specialMissions: game.specialMissions
+        }, players);
+        halfItStatisticsGameId = started.session.id;
+        await dartLabEvents.dispatchPersisted(started.event);
+    } catch (error) {
+        console.error('Half-It-spel kon niet worden gestart:', error);
+        showToast('Het spel kon niet worden opgeslagen en is niet gestart.', 'error');
+        return;
+    }
     
     showScreen('gameScreen');
     updateGameScreen();
     Caller.start();
+    await persistHalfItCheckpoint();
+}
+
+function halfItCheckpointState() {
+    return {
+        game: {
+            players: game.players,
+            currentPlayerIndex: game.currentPlayerIndex,
+            currentRoundIndex: game.currentRoundIndex,
+            difficulty: game.difficulty,
+            specialMissions: game.specialMissions
+        },
+        currentThrows,
+        currentThrowDarts,
+        currentThrowIndex,
+        specialThrows: window.specialThrows || [null, null, null],
+        currentColorSequenceInput,
+        halfItBoardMode,
+        specialBoardIndex
+    };
+}
+
+function persistHalfItCheckpoint() {
+    if (!dartLabStore || !halfItStatisticsGameId || !game || game.currentRoundIndex >= game.rounds.length) {
+        return Promise.resolve(false);
+    }
+    const sessionId = halfItStatisticsGameId;
+    const state = halfItCheckpointState();
+    halfItCheckpointWrite = halfItCheckpointWrite.catch(() => false)
+        .then(() => dartLabStore.saveCheckpoint(sessionId, 'half-it', state))
+        .catch(error => {
+            console.error('Half-It-spelstatus kon niet worden opgeslagen:', error);
+            showToast('De spelstatus kon niet worden opgeslagen.', 'error');
+            return false;
+        });
+    return halfItCheckpointWrite;
+}
+
+function resumeHalfItSession(session, checkpoint) {
+    const state = checkpoint.state;
+    const savedGame = state && state.game;
+    if (!savedGame || !Array.isArray(savedGame.players) || savedGame.players.length < 1 ||
+        !Array.isArray(savedGame.specialMissions) || savedGame.specialMissions.length !== 3 ||
+        !Number.isInteger(savedGame.currentPlayerIndex) ||
+        savedGame.currentPlayerIndex < 0 || savedGame.currentPlayerIndex >= savedGame.players.length ||
+        !Number.isInteger(savedGame.currentRoundIndex) ||
+        savedGame.currentRoundIndex < 0 || savedGame.currentRoundIndex >= 15 ||
+        !Array.isArray(state.currentThrows) || state.currentThrows.length !== 3 ||
+        !Array.isArray(state.currentThrowDarts) || state.currentThrowDarts.length !== 3 ||
+        !Number.isInteger(state.currentThrowIndex) || state.currentThrowIndex < 0 ||
+        state.currentThrowIndex > 3 ||
+        !Number.isInteger(state.specialBoardIndex) || state.specialBoardIndex < 0 ||
+        state.specialBoardIndex > 3 ||
+        !Array.isArray(state.specialThrows) || state.specialThrows.length !== 3 ||
+        !savedGame.players.every(player => player && typeof player.name === 'string' &&
+            Number.isFinite(player.score) && Number.isInteger(player.throwsThisRound))) {
+        throw new Error('De opgeslagen Half-It-spelstatus is ongeldig.');
+    }
+    game = new HalfItGame();
+    game.players = savedGame.players;
+    game.currentPlayerIndex = savedGame.currentPlayerIndex;
+    game.currentRoundIndex = savedGame.currentRoundIndex;
+    game.difficulty = savedGame.difficulty;
+    game.specialMissions = savedGame.specialMissions;
+    halfItStatisticsGameId = session.id;
+    halfItBoardMode = false;
+    window.specialThrows = state.specialThrows;
+    showScreen('gameScreen');
+    updateGameScreen();
+    currentThrows = state.currentThrows.slice();
+    currentThrowDarts = state.currentThrowDarts.slice();
+    currentThrowIndex = Math.max(0, Math.min(3, state.currentThrowIndex));
+    window.specialThrows = state.specialThrows.slice();
+    currentColorSequenceInput = Array.isArray(state.currentColorSequenceInput)
+        ? state.currentColorSequenceInput.slice() : [];
+    specialBoardIndex = Math.max(0, Math.min(3, state.specialBoardIndex));
+    setHalfItBoardMode(state.halfItBoardMode === true);
+    if (game.getCurrentRound().type === 'special') {
+        window.specialThrows.forEach((dart, index) => {
+            document.getElementById(`specialDisplay${index}`).textContent = dart
+                ? dart.number === 0 ? 'Miss'
+                    : dart.number === 25 ? dart.multiplier === 2 ? 'DBull' : 'Bull'
+                        : `${dart.multiplier === 2 ? 'D' : dart.multiplier === 3 ? 'T' : 'S'}${dart.number}`
+                : '-';
+        });
+        checkAllThrowsFilled();
+        updateHalfItBoardEnabled();
+    }
+    updateThrowDisplay();
+    Caller.start();
+    window.scrollTo(0, 0);
 }
 
 function showScreen(screenId) {
@@ -227,6 +600,13 @@ function showScreen(screenId) {
         screen.classList.remove('active');
     });
     document.getElementById(screenId).classList.add('active');
+    if (screenId === 'gameSelectionScreen') {
+        openAppSection('homeSection');
+        if (dartLabGamificationUI) {
+            dartLabGamificationUI.refreshHome().catch(error =>
+                showSettingsError('Startdashboard kon niet worden bijgewerkt.', error));
+        }
+    }
 }
 function selectHalfIt() {
     showScreen('setupScreen');
@@ -421,6 +801,7 @@ function addThrow(multiplier, dart = null) {
         currentThrowDarts[currentThrowIndex] = dart;
         currentThrowIndex++;
         updateThrowDisplay();
+        persistHalfItCheckpoint();
     }
 }
 
@@ -429,6 +810,7 @@ function selectHalfItBoardMode(enabled) {
     const player = game.getCurrentPlayer();
     player.inputMode = enabled ? 'dartboard' : 'buttons';
     PlayerNames.saveInputMode(player.name, 'half-it', player.inputMode);
+    persistHalfItCheckpoint();
 }
 
 function setHalfItBoardMode(enabled) {
@@ -455,10 +837,39 @@ function updateHalfItBoardEnabled() {
     const index = round.type === 'special' ? specialBoardIndex : currentThrowIndex;
     const enabled = halfItBoardMode && index < 3;
     halfItDartboard.setEnabled(enabled);
+    const mission = round.type === 'special' ? game.getCurrentSpecialMission() : null;
+    halfItDartboard.setTargetFilter(mission
+        ? label => isHalfItSpecialTarget(mission, index, label)
+        : null);
     document.getElementById('halfItDartboardMiss').disabled = !enabled;
     document.querySelectorAll('.special-throw-display').forEach((display, displayIndex) => {
         display.classList.toggle('board-active', halfItBoardMode && round.type === 'special' && displayIndex === index);
     });
+}
+
+function isHalfItSpecialTarget(mission, throwIndex, label) {
+    if (label === 'Miss') return true;
+    const hit = dartForHalfIt({ label, points: 0 });
+    switch (mission.type) {
+        case 'odd':
+        case 'even':
+            return hit.number >= 1 && hit.number <= 20 &&
+                hit.number % 2 === (mission.type === 'odd' ? 1 : 0);
+        case 'color':
+            return game.checkColorMatch(hit.number, hit.multiplier, mission.color);
+        case 'sequence':
+            return game.checkColorMatch(hit.number, hit.multiplier, mission.sequence[throwIndex]);
+        case 'doubles':
+            return hit.multiplier === 2;
+        case 'triples':
+            return hit.multiplier === 3;
+        case 'specific_double':
+            return hit.multiplier === 2 && hit.number === mission.number;
+        case 'specific_triple':
+            return hit.multiplier === 3 && hit.number === mission.number;
+        default:
+            return true;
+    }
 }
 
 function dartForHalfIt(dart) {
@@ -477,6 +888,10 @@ function selectHalfItBoardDart(dart) {
     const hit = dartForHalfIt(dart);
     if (round.type === 'special') {
         if (specialBoardIndex >= 3) return;
+        if (!isHalfItSpecialTarget(game.getCurrentSpecialMission(), specialBoardIndex, dart.label)) {
+            showToast('Dit vak hoort niet bij de opdracht. Gebruik MISS voor een misser.', 'error');
+            return;
+        }
         window.specialThrows[specialBoardIndex] = hit;
         document.getElementById(`specialDisplay${specialBoardIndex}`).textContent = dart.label;
         specialBoardIndex = window.specialThrows.findIndex(throwValue => throwValue === null);
@@ -499,6 +914,7 @@ function selectThrowBox(throwIndex) {
     if (currentThrows[throwIndex] !== null) {
         currentThrowIndex = throwIndex;
         updateThrowDisplay();
+        persistHalfItCheckpoint();
     }
 }
 
@@ -531,7 +947,8 @@ function confirmThrows() {
     }
 
     Statistics.recordVisit({
-        gameId: halfItStatisticsGameId, game: 'half-it', player: player.name, playerIndex, detail: 'darts',
+        gameId: halfItStatisticsGameId, sessionId: halfItStatisticsGameId, playerId: player.playerId,
+        game: 'half-it', player: player.name, playerIndex, detail: 'darts',
         round: roundNumber, target: round.type === 'bull' ? 'bull' : round.number,
         visitPoints: currentThrows.reduce((sum, value) => sum + (round.type === 'bull' ? value : value * round.number), 0),
         scoreBefore: oldScore, scoreAfter: player.score, outcome: allMisses ? 'halved' : 'scored',
@@ -566,6 +983,7 @@ function confirmThrows() {
         updateScoreboard();
         updateThrowDisplay();
     }
+    persistHalfItCheckpoint();
 }
 
 function handleThrow(multiplier) {
@@ -1123,16 +1541,19 @@ function generateKeyboardHTML(mission, throwIndex) {
             for (let n = 1; n <= 10; n++) {
                 htmlDoubles += '<div style="display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px;">';
                 // Links: Dn
-                htmlDoubles += `<button class="keyboard-btn" data-value="${n*2}" style="background: ${getDoubleTripleColor(n)};">D${n}</button>`;
+                htmlDoubles += `<button class="keyboard-btn" data-value="${n*2}" style="background: ${getDoubleTripleColor(n)};" ${mission.type === 'specific_double' && n !== mission.number ? 'disabled' : ''}>D${n}</button>`;
                 htmlDoubles += '<div></div><div></div>';
                 // Rechts: D(n+10)
-                htmlDoubles += `<button class="keyboard-btn" data-value="${(n+10)*2}" style="background: ${getDoubleTripleColor(n+10)};">D${n+10}</button>`;
+                htmlDoubles += `<button class="keyboard-btn" data-value="${(n+10)*2}" style="background: ${getDoubleTripleColor(n+10)};" ${mission.type === 'specific_double' && n + 10 !== mission.number ? 'disabled' : ''}>D${n+10}</button>`;
                 htmlDoubles += '<div></div><div></div>';
                 htmlDoubles += '</div>';
             }
             
             // Miss knop onderaan
             htmlDoubles += '<div style="display: flex; justify-content: center; margin-top: 10px;">';
+            if (mission.type === 'doubles') {
+                htmlDoubles += '<button class="keyboard-btn" data-value="50" style="background: #f44336;">D-Bull</button>';
+            }
             htmlDoubles += '<button class="keyboard-btn" data-value="0" style="background: #666;">Miss</button>';
             htmlDoubles += '</div></div>';
             return htmlDoubles;
@@ -1171,10 +1592,10 @@ function generateKeyboardHTML(mission, throwIndex) {
             for (let n = 1; n <= 10; n++) {
                 htmlTriples += '<div style="display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px;">';
                 // Links: Tn
-                htmlTriples += `<button class="keyboard-btn" data-value="${n*3}" style="background: ${getDoubleTripleColor(n)};">T${n}</button>`;
+                htmlTriples += `<button class="keyboard-btn" data-value="${n*3}" style="background: ${getDoubleTripleColor(n)};" ${mission.type === 'specific_triple' && n !== mission.number ? 'disabled' : ''}>T${n}</button>`;
                 htmlTriples += '<div></div><div></div>';
                 // Rechts: T(n+10)
-                htmlTriples += `<button class="keyboard-btn" data-value="${(n+10)*3}" style="background: ${getDoubleTripleColor(n+10)};">T${n+10}</button>`;
+                htmlTriples += `<button class="keyboard-btn" data-value="${(n+10)*3}" style="background: ${getDoubleTripleColor(n+10)};" ${mission.type === 'specific_triple' && n + 10 !== mission.number ? 'disabled' : ''}>T${n+10}</button>`;
                 htmlTriples += '<div></div><div></div>';
                 htmlTriples += '</div>';
             }
@@ -1474,6 +1895,7 @@ function checkAllThrowsFilled() {
         document.getElementById('successSpecialBtn').style.opacity = '1';
         document.getElementById('failSpecialBtn').style.opacity = '1';
     }
+    persistHalfItCheckpoint();
 }
 
 function getColorName(color) {
@@ -1494,6 +1916,7 @@ function selectColor(throwIndex, color, buttonsContainer) {
         btn.classList.remove('selected');
     });
     buttonsContainer.querySelector(`[data-color="${color}"]`).classList.add('selected');
+    persistHalfItCheckpoint();
 }
 
 function processSpecialResult(success) {
@@ -1518,6 +1941,7 @@ function processSpecialResult(success) {
         } else {
             updateGameScreen();
         }
+        persistHalfItCheckpoint();
         return;
     }
     
@@ -1539,10 +1963,12 @@ function processSpecialResult(success) {
     } else {
         updateGameScreen();
     }
+    persistHalfItCheckpoint();
 
     function recordSpecialVisit(player, playerIndex, round, mission, throws, scoreBefore, outcome) {
         Statistics.recordVisit({
-            gameId: halfItStatisticsGameId, game: 'half-it', player: player.name, playerIndex,
+            gameId: halfItStatisticsGameId, sessionId: halfItStatisticsGameId, playerId: player.playerId,
+            game: 'half-it', player: player.name, playerIndex,
             detail: throws.every(Boolean) ? 'darts' : 'partial',
             round, mission: { ...mission }, target: null,
             visitPoints: throws.every(Boolean) ? throws.reduce((sum, dart) => sum + dart.points, 0) : null,
@@ -1708,15 +2134,17 @@ function handleNextTurn(result) {
 function continueToNextPlayer() {
     document.getElementById('nextPlayerBtn').style.display = 'none';
     updateGameScreen();
+    persistHalfItCheckpoint();
 }
 
-function showResults() {
+async function showResults() {
     const results = game.getResults();
+    const sessionId = halfItStatisticsGameId;
     const container = document.getElementById('finalScores');
     container.innerHTML = '';
     
-    // Save highscores
-    saveHighscores(results);
+    // The local database records results and highscores together with session completion.
+    if (!dartLabStore) saveHighscores(results);
     
     results.forEach((player, index) => {
         const div = document.createElement('div');
@@ -1737,6 +2165,22 @@ function showResults() {
     });
     
     showScreen('resultsScreen');
+    if (dartLabStore && sessionId) {
+        try {
+            const ranked = results.map((player, index) => ({
+                ...player,
+                rank: index + 1,
+                won: index === 0,
+                highscore: true
+            }));
+            const event = await dartLabStore.finishSession(sessionId, 'completed', ranked);
+            if (event) await dartLabEvents.dispatchPersisted(event);
+            await refreshActiveSessions();
+        } catch (error) {
+            console.error('Half-It-resultaat kon niet worden opgeslagen:', error);
+            showToast('Het resultaat kon niet worden opgeslagen.', 'error');
+        }
+    }
 }
 
 function saveHighscores(results) {
@@ -1760,8 +2204,19 @@ function saveHighscores(results) {
     localStorage.setItem('halfItHighscores', JSON.stringify(highscores));
 }
 
-function showHighscores() {
-    const highscores = JSON.parse(localStorage.getItem('halfItHighscores')) || [];
+async function showHighscores() {
+    let highscores;
+    try {
+        highscores = dartLabStore
+            ? await dartLabStore.list('highscores')
+            : JSON.parse(localStorage.getItem('halfItHighscores')) || [];
+    } catch (error) {
+        console.error('Kon highscores niet lezen:', error);
+        showToast('Highscores konden niet worden gelezen.', 'error');
+        return;
+    }
+    highscores.sort((left, right) => right.score - left.score);
+    highscores = highscores.slice(0, 20);
     const modal = document.getElementById('highscoreModal');
     const container = document.getElementById('highscoreList');
     
@@ -1771,16 +2226,21 @@ function showHighscores() {
         container.innerHTML = '<p style="text-align: center; color: #ccc;">Nog geen highscores!</p>';
     } else {
         highscores.forEach((entry, index) => {
-            const date = new Date(entry.date).toLocaleDateString('nl-NL');
+            const date = new Date(entry.date || entry.recordedAt).toLocaleDateString('nl-NL');
             const div = document.createElement('div');
             div.className = 'highscore-entry';
             if (index < 3) div.classList.add(`rank-${index + 1}`);
-            div.innerHTML = `
-                <span class="rank">${index + 1}</span>
-                <span class="name">${entry.name}</span>
-                <span class="score">${entry.score}</span>
-                <span class="date">${date}</span>
-            `;
+            [
+                ['rank', String(index + 1)],
+                ['name', entry.name || entry.playerNameAtPlay || 'Onbekende speler'],
+                ['score', String(entry.score)],
+                ['date', date]
+            ].forEach(([className, value]) => {
+                const span = document.createElement('span');
+                span.className = className;
+                span.textContent = value;
+                div.appendChild(span);
+            });
             container.appendChild(div);
         });
     }
@@ -1801,11 +2261,24 @@ function showStatistics() {
     all.textContent = 'Alle spelers';
     playerSelect.appendChild(all);
     try {
-        const players = [...new Set(Statistics.getVisits().map(visit => visit.player))].sort((a, b) => a.localeCompare(b, 'nl'));
-        players.forEach(player => {
+        const visits = Statistics.getVisits();
+        const knownPlayerIds = new Set();
+        PlayerNames.profiles.forEach(profile => {
             const option = document.createElement('option');
-            option.value = player;
-            option.textContent = player;
+            option.value = profile.id;
+            option.textContent = profile.displayName;
+            playerSelect.appendChild(option);
+            knownPlayerIds.add(profile.id);
+        });
+        const unlinkedNames = [...new Set(visits
+            .filter(visit => !visit.playerId || !knownPlayerIds.has(visit.playerId))
+            .map(visit => visit.player || visit.playerNameAtPlay)
+            .filter(Boolean))]
+            .sort((left, right) => left.localeCompare(right, 'nl'));
+        unlinkedNames.forEach(name => {
+            const option = document.createElement('option');
+            option.value = `legacy:${name}`;
+            option.textContent = `${name} · niet gekoppeld`;
             playerSelect.appendChild(option);
         });
     } catch (error) {
@@ -1822,7 +2295,10 @@ function renderStatistics() {
         const player = document.getElementById('statisticsPlayer').value;
         const gameType = document.getElementById('statisticsGame').value;
         const visits = Statistics.getVisits().filter(visit =>
-            (!player || visit.player === player) && (!gameType || visit.game === gameType));
+            (!player || (player.startsWith('legacy:')
+                ? (!visit.playerId && (visit.player || visit.playerNameAtPlay) === player.slice(7))
+                : visit.playerId === player)) &&
+            (!gameType || visit.game === gameType));
         renderHeatmap(visits);
         if (!visits.length) {
             container.textContent = 'Nog geen statistieken voor deze selectie.';
@@ -1907,10 +2383,10 @@ function closeStatistics() {
     document.getElementById('statisticsModal').classList.remove('active');
 }
 
-function resetStatistics() {
+async function resetStatistics() {
     if (!confirm('Weet je zeker dat je alle statistieken op dit apparaat wilt verwijderen?')) return;
     try {
-        localStorage.removeItem(Statistics.STORAGE_KEY);
+        await Statistics.reset();
         showStatistics();
         showToast('Statistieken gewist!');
     } catch (error) {
@@ -1919,25 +2395,50 @@ function resetStatistics() {
     }
 }
 
-function resetHighscores() {
+async function resetHighscores() {
     if (confirm('Weet je zeker dat je alle highscores wilt verwijderen?')) {
-        localStorage.removeItem('halfItHighscores');
-        showToast('Highscores gewist!');
+        try {
+            if (dartLabStore) await dartLabStore.clearCollection('highscores');
+            else localStorage.removeItem('halfItHighscores');
+            showToast('Highscores gewist!');
+        } catch (error) {
+            console.error('Kon highscores niet wissen:', error);
+            showToast('Highscores konden niet worden gewist.', 'error');
+        }
     }
 }
 
-function resetPlayerNames() {
+async function resetPlayerNames() {
     if (confirm('Weet je zeker dat je alle opgeslagen spelersnamen wilt verwijderen?')) {
-        PlayerNames.reset();
-        updatePlayerNameInputs();
-        showToast('Spelersnamen gewist!');
+        try {
+            await PlayerNames.reset();
+            updatePlayerNameInputs();
+            window.dispatchEvent(new Event('playerprofileschanged'));
+            showToast('Spelersprofielen gewist!');
+        } catch (error) {
+            console.error('Kon spelersprofielen niet wissen:', error);
+            showToast('Spelersprofielen konden niet worden gewist.', 'error');
+        }
     }
 }
 
-function quitGame() {
+async function quitGame() {
     if (confirm('Weet je zeker dat je wilt stoppen?')) {
+        if (dartLabStore && halfItStatisticsGameId) {
+            try {
+                const event = await dartLabStore.finishSession(
+                    halfItStatisticsGameId, 'abandoned', [], 'game.abandoned'
+                );
+                if (event) await dartLabEvents.dispatchPersisted(event);
+            } catch (error) {
+                console.error('Half-It-sessie kon niet als afgebroken worden opgeslagen:', error);
+                showToast('De sessie kon niet als afgebroken worden opgeslagen.', 'error');
+                return;
+            }
+        }
         game.reset();
         showScreen('gameSelectionScreen');
+        await refreshActiveSessions();
     }
 }
 

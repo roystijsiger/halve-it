@@ -20,6 +20,48 @@ de betreffende browser of geïnstalleerde webapp staan; gegevens uit de
 Cordova-app worden niet automatisch overgezet. De bestaande Android-build blijft
 beschikbaar.
 
+## Spelers en lokale gegevens
+
+Gebruik **Spelersprofielen** om profielen aan te maken, te bewerken of te
+verwijderen. Profielen en spelgegevens blijven lokaal op het apparaat; standaard
+spelernamen werken als gast. Via **Backup & herstel** kun je de lokale database
+exporteren of herstellen. Herstellen vervangt de bestaande gegevens pas na
+bevestiging.
+
+Bij een profiel kun je optioneel een foto maken of een foto uit je galerij
+kiezen. De app verkleint de afbeelding en bewaart deze lokaal; ze gaat ook mee
+in de backup. De camera-optie is afhankelijk van de mogelijkheden en
+toestemming van je apparaat. Bestaande avatar-URL's blijven bewaard totdat je
+ze vervangt of verwijdert, maar worden niet automatisch opgehaald.
+
+Zie [de Phase 1 architectuur](./docs/phase-1-architecture.md) voor de database,
+events, gegevensmigratie, hervatten van actieve spellen en bekende beperkingen.
+De [Phase 2 voortgangsdocumentatie](./docs/phase-2-progression.md) beschrijft
+XP, missies, prestaties, streaks, persoonlijke records en de progressiedatabase.
+Open **Voortgang & missies** in de app of kies **Voortgang** bij een speler om
+de lokale voortgang te bekijken en cosmetische beloningen uit te rusten.
+
+## Career Mode
+
+Kies **Spelen → Career Mode** met een lokaal spelersprofiel. Iedere speler
+heeft een eigen offline carrière; de bestaande backup bevat ook deze gegevens.
+Kies per seizoen kort (3 competitiewedstrijden en een toernooi met 8 spelers),
+standaard (6 en 8) of lang (10 en 16). Elke wedstrijd is first to 2 legs met
+double-out: 301 in de Pub League, 501 op de hogere tours.
+
+Competitiewinst levert 10 rankingpunten op, verlies 2; toernooiwinst per
+wedstrijd 20, verlies 5. Er zijn extra punten en virtueel prijzengeld voor
+competitie- en toernooiwinst. Promotie wordt na het seizoen bepaald door
+rankingpunten, niet door een verplicht dartgemiddelde. De volgende tour opent
+bij respectievelijk 100, 220, 360, 520 en 700 punten. Andere fictieve
+wedstrijden worden lokaal gesimuleerd en beïnvloeden de spelersstatistieken
+niet. Afgebroken wedstrijden kun je opnieuw spelen; afgeronde uitslagen worden
+bij het openen van de carrière zo nodig hersteld.
+
+De fictieve tegenstanders hebben individuele richtgemiddelden, speelstijlen en
+dubbelkansen. Een dubbelkans is de ingestelde trefkans per pijl op een dubbel,
+niet een gegarandeerd wedstrijdgemiddelde of checkoutpercentage.
+
 ## X01 dartbord
 
 Kies tijdens X01 voor **Dartbord** om pijlen afzonderlijk in te voeren. Tik op
@@ -44,6 +86,41 @@ het scorebord wordt apart geteld; de MISS-knop bewaart geen locatie. Locaties
 worden alleen voor nieuwe bord-invoer bij het bevestigen van de beurt lokaal
 opgeslagen en zijn niet uit oude scores af te leiden. De kleuren tonen de
 relatieve concentratie binnen de geselecteerde pijlen.
+
+## Personal Coach
+
+Open de offline coach via Home, Training of Profiel met een geselecteerd lokaal
+profiel. De coach gebruikt uitsluitend voltooide sessies van die speler en
+maakt een indicatief schema van drie trainingen; het eerste voorstel is voor
+vandaag. Bij onvoldoende gegevens is het een algemeen startvoorstel.
+
+Het X01-gemiddelde gebruikt de laatste 90 dagen en alleen beurten met bekende
+pijlaantallen: minimaal 10 beurten en 30 pijlen. Een bust telt voor nul
+punten. De maandvergelijking vereist per kalendermaand minimaal 5 beurten en
+15 bekende pijlen. Consistentie is de spreiding van minimaal 10 beurten met
+drie bekende pijlen; een lagere spreiding betekent gelijkmatiger, niet
+automatisch beter. Totaalinvoer met onbekend pijlaantal telt niet mee.
+
+De segmentanalyse vergelijkt twee opeenvolgende perioden van 30 dagen. Ze
+gebruikt numerieke Half-It-doelen en Around the Clock-doelen; voor Around the
+Clock telt de datum waarop de sessie is afgerond. Doeltypes zoals
+single, dubbel en triple blijven apart. Dubbelpogingen met bekend doel komen
+uit Bob's 27 en Around the Clock. Ongedaan gemaakte Bob-pijlen tellen niet
+mee. Het dubbelpercentage verschijnt vanaf 15 pogingen; aantallen per
+afzonderlijke dubbel kunnen klein en voorlopig zijn. X01 registreert normaal
+niet waarop gemikt werd, dus de coach leidt daaruit geen gemiste dubbels af.
+
+Checkout Trainer meet routekennis, geen daadwerkelijk geworpen checkouts.
+Vanaf 10 antwoorden over 90 dagen toont de coach hoeveel routes aanbevolen of
+een goed alternatief waren; andere geldige routes kunnen riskant zijn. De
+heatmap gebruikt de bestaande geregistreerde bordlocaties, niet het mikpunt.
+
+De vaardigheidsscore is een app-indicatie, geen officiële rating: scoring
+weegt 60, doelgerichte dubbels 25 en routekennis 15. De scoringcomponent is
+het X01-gemiddelde, begrensd op 100; de andere componenten zijn percentages.
+Scoring is verplicht, ontbrekende onderdelen tellen niet mee en de beschikbare
+gewichten worden herverdeeld. De score kan daardoor veranderen wanneer nieuwe
+soorten metingen beschikbaar komen.
 
 ## Practice like a pro
 

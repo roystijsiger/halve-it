@@ -5,6 +5,63 @@ const PlayerNames = {
     INPUT_MODES: { x01: ['manual', 'keyboard', 'dartboard'], 'half-it': ['buttons', 'dartboard'] },
     NEW_PLAYER_VALUE: '__new__',
     MAX_NAMES: 20,
+    store: null,
+    profiles: [],
+    inputModes: [],
+
+    async initialize(store) {
+        this.store = store;
+        await this.refreshProfiles();
+    },
+
+    async refreshProfiles() {
+        if (this.store) {
+            this.profiles = await this.store.list('players');
+            this.inputModes = (await this.store.list('settings'))
+                .filter(setting => setting.key.startsWith('input-mode:'))
+                .map(setting => {
+                    const [, encodedName, game] = setting.key.split(':');
+                    const name = decodeURIComponent(encodedName);
+                    return { name, game, mode: setting.value };
+                });
+        }
+        return this.profiles;
+    },
+
+    async resolve(name) {
+        const displayName = (name || '').trim();
+        if (!displayName) throw new TypeError('Een speler moet een naam hebben.');
+        const existing = this.profiles.find(profile =>
+            profile.displayName.toLocaleLowerCase() === displayName.toLocaleLowerCase());
+        if (existing) return existing;
+        if (!this.store) return null;
+        const profile = await this.store.createPlayer(displayName, {
+            kind: this.isDefaultName(displayName) ? 'guest' : 'local'
+        });
+        this.profiles.push(profile);
+        return profile;
+    },
+
+    async createProfile(displayName, avatar = null) {
+        if (!this.store) throw new Error('Lokale profielen zijn nog niet beschikbaar.');
+        const profile = await this.store.createPlayer(displayName, { avatar });
+        this.profiles.push(profile);
+        return profile;
+    },
+
+    async updateProfile(id, changes) {
+        if (!this.store) throw new Error('Lokale profielen zijn nog niet beschikbaar.');
+        const profile = await this.store.updatePlayer(id, changes);
+        this.profiles = this.profiles.map(current => current.id === id ? profile : current);
+        return profile;
+    },
+
+    async deleteProfile(id) {
+        if (!this.store) throw new Error('Lokale profielen zijn nog niet beschikbaar.');
+        const deleted = await this.store.deletePlayer(id);
+        this.profiles = this.profiles.filter(profile => profile.id !== id);
+        return deleted;
+    },
 
     readInputModes() {
         const saved = localStorage.getItem(this.INPUT_MODES_KEY);
@@ -21,7 +78,8 @@ const PlayerNames = {
     getInputMode(name, game) {
         try {
             const key = name.trim().toLowerCase();
-            const preference = this.readInputModes().find(entry => entry.name === key && entry.game === game);
+            const modes = this.store ? this.inputModes : this.readInputModes();
+            const preference = modes.find(entry => entry.name === key && entry.game === game);
             return preference ? preference.mode : null;
         } catch (error) {
             console.error('Kon invoermethode niet lezen:', error);
@@ -32,22 +90,36 @@ const PlayerNames = {
 
     saveInputMode(name, game, mode) {
         try {
-            const modes = this.readInputModes();
             const key = name.trim().toLowerCase();
             if (!key || !Object.prototype.hasOwnProperty.call(this.INPUT_MODES, game) || !this.INPUT_MODES[game].includes(mode)) {
                 throw new RangeError('Ongeldige invoermethode.');
             }
+            const modes = this.store ? this.inputModes : this.readInputModes();
             const existing = modes.find(entry => entry.name === key && entry.game === game);
             if (existing) existing.mode = mode;
             else modes.push({ name: key, game, mode });
-            localStorage.setItem(this.INPUT_MODES_KEY, JSON.stringify(modes));
+            if (this.store) {
+                return this.store.put('settings', {
+                    key: `input-mode:${encodeURIComponent(key)}:${game}`,
+                    value: mode
+                }).then(() => true).catch(error => {
+                    console.error('Invoermethode kon niet naar de database worden opgeslagen:', error);
+                    showToast('Invoermethode kon niet veilig worden opgeslagen.', 'error');
+                    return false;
+                });
+            } else {
+                localStorage.setItem(this.INPUT_MODES_KEY, JSON.stringify(modes));
+            }
+            return Promise.resolve(true);
         } catch (error) {
             console.error('Kon invoermethode niet opslaan:', error);
             showToast('Invoermethode kon niet worden opgeslagen.', 'error');
+            return Promise.resolve(false);
         }
     },
 
     getAll() {
+        if (this.store) return this.profiles.map(profile => profile.displayName);
         const saved = localStorage.getItem(this.STORAGE_KEY);
         if (!saved) return [];
         try {
@@ -61,21 +133,29 @@ const PlayerNames = {
 
     save(name) {
         const trimmed = (name || '').trim();
-        if (!trimmed || this.isDefaultName(trimmed)) return;
+        if (!trimmed) return Promise.resolve(null);
+        if (this.isDefaultName(trimmed)) return this.store ? this.resolve(trimmed) : Promise.resolve(null);
 
         const names = this.getAll();
-        if (names.some(existing => existing.toLowerCase() === trimmed.toLowerCase())) return;
+        const hasName = names.some(existing => existing.toLowerCase() === trimmed.toLowerCase());
 
-        names.push(trimmed);
-        localStorage.setItem(this.STORAGE_KEY, JSON.stringify(names.slice(-this.MAX_NAMES)));
+        if (!this.store && !hasName) {
+            names.push(trimmed);
+            localStorage.setItem(this.STORAGE_KEY, JSON.stringify(names.slice(-this.MAX_NAMES)));
+        }
+        return this.resolve(trimmed);
     },
 
     saveAll(names) {
-        names.forEach(name => this.save(name));
+        return Promise.all(names.map(name => this.save(name)));
     },
 
-    reset() {
+    async reset() {
         localStorage.removeItem(this.STORAGE_KEY);
+        if (this.store) {
+            await Promise.all(this.profiles.map(profile => this.store.deletePlayer(profile.id)));
+            this.profiles = [];
+        }
     },
 
     isDefaultName(name) {

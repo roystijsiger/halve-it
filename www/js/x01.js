@@ -20,6 +20,165 @@ class X01Game {
         this.statusMessage = '';
         this.statusType = '';
         this.statisticsGameId = null;
+        this.checkpointWrite = Promise.resolve();
+        this.opponentTimer = null;
+        this.opponentGeneration = 0;
+        this.ghostLookupGeneration = 0;
+        this.ghostSetup = false;
+        this.previousFormat = null;
+        this.careerMatch = null;
+        this.completionWrite = Promise.resolve();
+    }
+
+    async persistCompletedLeg(winner) {
+        const sessionId = this.statisticsGameId;
+        const setId = this.domainSetId;
+        const legNumber = this.legNumber;
+        const setWon = this.setWon;
+        const finished = this.finished;
+        const winnerId = winner.playerId;
+        const ranked = finished
+            ? [...this.players]
+                .sort((left, right) => right.sets - left.sets || right.legs - left.legs)
+                .map((player, index) => ({
+                    playerId: player.playerId,
+                    name: player.name,
+                    rank: index + 1,
+                    won: player === winner,
+                    score: this.format.sets > 1 ? player.sets : player.legs,
+                    sets: player.sets,
+                    legs: player.legs
+                }))
+            : [];
+        try {
+            const legEvent = await dartLabStore.recordLeg(
+                sessionId,
+                setId,
+                legNumber,
+                winnerId,
+                { startedAt: this.legStartedAt }
+            );
+            await dartLabEvents.dispatchPersisted(legEvent);
+            if (setWon) {
+                const setEvent = await dartLabStore.completeSet(setId, winnerId, {
+                    legs: this.format.legs,
+                    sets: this.format.sets
+                });
+                if (setEvent) await dartLabEvents.dispatchPersisted(setEvent);
+            }
+            if (finished) {
+                const event = await dartLabStore.finishSession(
+                    sessionId, 'completed', ranked
+                );
+                if (event) await dartLabEvents.dispatchPersisted(event);
+                await refreshActiveSessions();
+            }
+        } catch (error) {
+            console.error('X01-resultaat kon niet worden opgeslagen:', error);
+            showToast('Het X01-resultaat kon niet volledig worden opgeslagen.', 'error');
+        }
+    }
+
+    checkpointState() {
+        return {
+            players: this.players,
+            startingScore: this.startingScore,
+            currentPlayerIndex: this.currentPlayerIndex,
+            legStarterIndex: this.legStarterIndex,
+            legNumber: this.legNumber,
+            setNumber: this.setNumber,
+            setWon: this.setWon,
+            format: this.format,
+            legsToWinSet: this.legsToWinSet,
+            setsToWinMatch: this.setsToWinMatch,
+            legFinished: this.legFinished,
+            finished: this.finished,
+            inputMode: this.inputMode,
+            manualScore: this.manualScore,
+            pendingManualScore: this.pendingManualScore,
+            keyboardDarts: this.keyboardDarts,
+            activeDartIndex: this.activeDartIndex,
+            statusMessage: this.statusMessage,
+            statusType: this.statusType,
+            domainSetId: this.domainSetId,
+            domainSetNumber: this.domainSetNumber,
+            legStartedAt: this.legStartedAt
+        };
+    }
+
+    persistCheckpoint() {
+        if (typeof dartLabStore === 'undefined' || !dartLabStore ||
+            !this.statisticsGameId || this.finished) return Promise.resolve(false);
+        const sessionId = this.statisticsGameId;
+        const state = this.checkpointState();
+        this.checkpointWrite = this.checkpointWrite.catch(() => false)
+            .then(() => dartLabStore.saveCheckpoint(sessionId, 'x01', state))
+            .catch(error => {
+                console.error('X01-spelstatus kon niet worden opgeslagen:', error);
+                showToast('De X01-spelstatus kon niet worden opgeslagen.', 'error');
+                return false;
+            });
+        return this.checkpointWrite;
+    }
+
+    resume(session, checkpoint) {
+        this.cancelOpponentTurn();
+        const state = checkpoint.state;
+        if (!state || !Array.isArray(state.players) || state.players.length !== 2 ||
+            !state.players.every(player => typeof player.name === 'string' &&
+                Number.isFinite(player.remaining) && Number.isInteger(player.legs) &&
+                Number.isInteger(player.sets)) ||
+            !state.format || !['firstTo', 'bestOf'].includes(state.format.mode) ||
+            !Number.isInteger(state.format.legs) || state.format.legs < 1 ||
+            !Number.isInteger(state.format.sets) || state.format.sets < 1 ||
+            ![301, 501].includes(state.startingScore) || state.finished === true ||
+            !Number.isInteger(state.currentPlayerIndex) || state.currentPlayerIndex < 0 ||
+            state.currentPlayerIndex >= state.players.length ||
+            !['manual', 'keyboard', 'dartboard'].includes(state.inputMode) ||
+            !Array.isArray(state.keyboardDarts) || state.keyboardDarts.length !== 3 ||
+            !state.keyboardDarts.every(dart => dart === null || dart &&
+                typeof dart.label === 'string' && Number.isFinite(dart.points) &&
+                typeof dart.isDouble === 'boolean')) {
+            throw new Error('De opgeslagen X01-spelstatus is ongeldig.');
+        }
+        state.players.forEach((player, index) => {
+            if (player.kind === 'ghost') {
+                if (index !== 1 || state.format.mode !== 'firstTo' || state.format.legs !== 1 ||
+                    state.format.sets !== 1 || player.playerId !== null ||
+                    !player.ghost || player.ghost.playerId !== state.players[0].playerId ||
+                    !X01Ghost.validatePlayback(player.ghost, state.startingScore, player.remaining)) {
+                    throw new Error('De opgeslagen Ghost Player is ongeldig.');
+                }
+                return;
+            }
+            if (player.kind !== 'ai') return;
+            if (index !== 1 || !player.bot ||
+                !(player.bot.difficulty === 'custom' || Object.prototype.hasOwnProperty.call(X01Bot.presets, player.bot.difficulty)) ||
+                ![0, 1000, 3000, 5000].includes(player.bot.delay)) {
+                throw new Error('De opgeslagen X01-tegenstander is ongeldig.');
+            }
+            X01Bot.validate(player.bot.config);
+        });
+        Object.assign(this, state, { statisticsGameId: session.id, checkpointWrite: Promise.resolve() });
+        this.careerMatch = session.metadata && session.metadata.career || null;
+        document.getElementById('x01MatchFormat').textContent =
+            `${this.startingScore} · ${X01Game.describeMatchFormat(this.format)}`;
+        document.getElementById('x01Screen').classList.add('match-active');
+        document.getElementById('x01Setup').classList.add('hidden');
+        document.getElementById('x01Match').classList.remove('hidden');
+        this.showScreen('x01Screen');
+        const pendingManualScore = this.pendingManualScore;
+        this.pendingManualScore = null;
+        this.setInputMode(this.inputMode);
+        this.pendingManualScore = pendingManualScore;
+        document.getElementById('x01ManualFinishConfirm').hidden = pendingManualScore === null;
+        ['x01ManualMode', 'x01KeyboardMode', 'x01DartboardMode'].forEach(id => {
+            document.getElementById(id).disabled = pendingManualScore !== null;
+        });
+        this.renderMatch();
+        if (!this.finished && !this.legFinished) Caller.start();
+        this.scheduleOpponentTurn();
+        window.scrollTo(0, 0);
     }
 
     static get FORMAT_OPTIONS() {
@@ -35,7 +194,7 @@ class X01Game {
 
     init() {
         document.getElementById('x01Btn').addEventListener('click', () => this.open());
-        document.getElementById('x01BackBtn').addEventListener('click', () => this.showScreen('gameSelectionScreen'));
+        document.getElementById('x01BackBtn').addEventListener('click', () => this.leave());
         document.getElementById('x01SetupForm').addEventListener('submit', event => {
             event.preventDefault();
             this.start();
@@ -44,6 +203,11 @@ class X01Game {
         document.getElementById('x01FormatBestOf').addEventListener('click', () => this.setFormatMode('bestOf'));
         document.getElementById('x01Legs').addEventListener('change', () => this.updateFormatSummary());
         document.getElementById('x01Sets').addEventListener('change', () => this.updateFormatSummary());
+        document.getElementById('x01Opponent').addEventListener('change', () => this.renderOpponentOptions());
+        document.getElementById('x01BotDifficulty').addEventListener('change', () => this.renderOpponentOptions());
+        document.getElementById('x01StartScore').addEventListener('change', () => this.refreshGhostOptions());
+        document.getElementById('x01PlayerField1').addEventListener('change', () => this.refreshGhostOptions());
+        document.getElementById('x01PlayerField1').addEventListener('input', () => this.refreshGhostOptions());
         document.getElementById('x01ManualMode').addEventListener('click', () => this.selectInputMode('manual'));
         document.getElementById('x01KeyboardMode').addEventListener('click', () => this.selectInputMode('keyboard'));
         document.getElementById('x01DartboardMode').addEventListener('click', () => this.selectInputMode('dartboard'));
@@ -52,7 +216,10 @@ class X01Game {
         document.getElementById('x01ManualFinishYes').addEventListener('click', () => this.confirmManualFinish(true));
         document.getElementById('x01ManualFinishNo').addEventListener('click', () => this.confirmManualFinish(false));
         document.getElementById('x01NextLeg').addEventListener('click', () => this.startLeg());
-        document.getElementById('x01NewGame').addEventListener('click', () => this.open());
+        document.getElementById('x01NewGame').addEventListener('click', () => {
+            if (this.careerMatch) this.leave();
+            else this.open();
+        });
 
         this.buildManualKeys();
         this.buildDartKeys();
@@ -133,7 +300,10 @@ class X01Game {
     }
 
     open() {
+        this.cancelOpponentTurn();
+        this.careerMatch = null;
         this.renderPlayerFields();
+        this.renderOpponentOptions();
         document.getElementById('x01Screen').classList.remove('match-active');
         document.getElementById('x01Setup').classList.remove('hidden');
         document.getElementById('x01Match').classList.add('hidden');
@@ -146,6 +316,104 @@ class X01Game {
             const container = document.getElementById(`x01PlayerField${index}`);
             container.innerHTML = '';
             PlayerNames.renderField(container, 'x01Player', index);
+        });
+    }
+
+    renderOpponentOptions() {
+        const opponent = document.getElementById('x01Opponent').value;
+        const isBot = opponent === 'bot';
+        const isGhost = opponent === 'ghost';
+        if (isGhost && !this.ghostSetup) {
+            this.previousFormat = this.readFormat();
+            this.setFormatMode('firstTo');
+            document.getElementById('x01Legs').value = '1';
+            document.getElementById('x01Sets').value = '1';
+            this.updateFormatSummary();
+        } else if (!isGhost && this.ghostSetup && this.previousFormat) {
+            this.format = { ...this.previousFormat };
+            this.setFormatMode(this.previousFormat.mode);
+            document.getElementById('x01Legs').value = String(this.previousFormat.legs);
+            document.getElementById('x01Sets').value = String(this.previousFormat.sets);
+            this.updateFormatSummary();
+        }
+        this.ghostSetup = isGhost;
+        ['x01FormatFirstTo', 'x01FormatBestOf', 'x01Legs', 'x01Sets'].forEach(id => {
+            document.getElementById(id).disabled = isGhost;
+        });
+        document.getElementById('x01HumanOpponent').hidden = opponent !== 'human';
+        document.getElementById('x01BotOptions').hidden = !isBot;
+        document.getElementById('x01GhostOptions').hidden = !isGhost;
+        const custom = document.getElementById('x01BotCustom');
+        custom.hidden = !isBot || document.getElementById('x01BotDifficulty').value !== 'custom';
+        custom.querySelectorAll('input, select').forEach(input => { input.disabled = custom.hidden; });
+        this.refreshGhostOptions();
+    }
+
+    async loadGhostCandidates(playerId, startingScore) {
+        const [sessions, sets, legs, visits] = await Promise.all([
+            dartLabStore.list('gameSessions'), dartLabStore.list('sets'),
+            dartLabStore.list('legs'), dartLabStore.list('visits')
+        ]);
+        return X01Ghost.findCandidates({ playerId, startingScore, sessions, sets, legs, visits });
+    }
+
+    async refreshGhostOptions() {
+        const generation = ++this.ghostLookupGeneration;
+        const select = document.getElementById('x01GhostLeg');
+        const previous = select.value;
+        select.disabled = true;
+        select.replaceChildren();
+        if (document.getElementById('x01Opponent').value !== 'ghost') return;
+        const name = PlayerNames.readField('x01Player', 1);
+        const player = PlayerNames.profiles.find(profile =>
+            profile.displayName.toLocaleLowerCase() === name.toLocaleLowerCase());
+        const startScore = Number(document.getElementById('x01StartScore').value);
+        const addOption = (value, label) => {
+            const option = document.createElement('option');
+            option.value = value;
+            option.textContent = label;
+            select.appendChild(option);
+        };
+        if (!player || ![301, 501].includes(startScore)) {
+            addOption('', 'Geen passende leg beschikbaar');
+            return;
+        }
+        addOption('', 'Legs laden…');
+        try {
+            const candidates = await this.loadGhostCandidates(player.id, startScore);
+            if (generation !== this.ghostLookupGeneration) return;
+            select.replaceChildren();
+            if (!candidates.length) {
+                addOption('', 'Geen passende leg beschikbaar');
+                return;
+            }
+            addOption('', 'Kies een eerdere leg');
+            candidates.forEach(candidate => addOption(candidate.sourceLegId,
+                `${new Date(candidate.completedAt).toLocaleString()} · set ${candidate.setNumber}, leg ${candidate.legNumber} · ${candidate.visits.length} beurten`));
+            select.value = candidates.some(candidate => candidate.sourceLegId === previous) ? previous : '';
+            select.disabled = false;
+        } catch (error) {
+            if (generation !== this.ghostLookupGeneration) return;
+            select.replaceChildren();
+            addOption('', 'Legs konden niet worden geladen');
+            console.error('Ghost-legs konden niet worden geladen:', error);
+            showToast('Eerdere X01-legs konden niet worden geladen.', 'error');
+        }
+    }
+
+    readCustomBotConfiguration() {
+        const number = id => {
+            const input = document.getElementById(id);
+            return input.value === '' ? NaN : Number(input.value);
+        };
+        return X01Bot.customConfiguration({
+            targetAverage: number('x01BotAverage'),
+            tripleAccuracy: number('x01BotTriple') / 100,
+            doubleAccuracy: number('x01BotDouble') / 100,
+            consistency: number('x01BotConsistency') / 100,
+            variance: number('x01BotVariance') / 100,
+            checkoutStrategy: document.getElementById('x01BotStrategy').value,
+            preferredDouble: document.getElementById('x01BotPreferredDouble').value
         });
     }
 
@@ -225,34 +493,96 @@ class X01Game {
         document.getElementById('x01FormatSummary').textContent = X01Game.describeFormat(this.readFormat());
     }
 
-    start() {
-        const startScore = Number(document.getElementById('x01StartScore').value);
+    async start(careerSetup = null) {
+        const startScore = careerSetup ? careerSetup.startingScore : Number(document.getElementById('x01StartScore').value);
         if (startScore !== 301 && startScore !== 501) {
             throw new RangeError('X01 startscore moet 301 of 501 zijn.');
         }
 
-        const playerNames = [1, 2].map(index => PlayerNames.readField('x01Player', index));
-        PlayerNames.saveAll(playerNames);
-
-        this.format = this.readFormat();
+        const opponent = careerSetup ? 'bot' : document.getElementById('x01Opponent').value;
+        const isBot = opponent === 'bot';
+        const isGhost = opponent === 'ghost';
+        const playerNames = careerSetup ? [careerSetup.player.displayName] :
+            (isBot || isGhost ? [1] : [1, 2]).map(index => PlayerNames.readField('x01Player', index));
+        this.format = careerSetup ? { mode: 'firstTo', legs: 2, sets: 1 } : this.readFormat();
+        let players;
+        let started;
+        let bot = null;
+        let ghost = null;
+        let recommendation = null;
+        try {
+            players = careerSetup ? [careerSetup.player] : await PlayerNames.saveAll(playerNames);
+            if (isBot) {
+                const choice = careerSetup ? 'career' : document.getElementById('x01BotDifficulty').value;
+                const delay = careerSetup ? 1000 : Number(document.getElementById('x01BotDelay').value);
+                if (![0, 1000, 3000, 5000].includes(delay)) throw new RangeError('Ongeldige wachttijd.');
+                if (choice === 'adaptive') {
+                    recommendation = await DartLabDifficulty.forPlayer(dartLabStore, players[0].id, { persist: true });
+                }
+                const difficulty = careerSetup ? 'custom' : recommendation ? recommendation.difficulty : choice;
+                const config = careerSetup ? careerSetup.config : difficulty === 'custom'
+                    ? this.readCustomBotConfiguration() : X01Bot.configuration(difficulty);
+                X01Bot.validate(config);
+                bot = { difficulty, selection: choice, config, delay };
+                playerNames.push(careerSetup ? config.label : `Bot · ${config.label}`);
+                players.push({ kind: 'ai', displayName: playerNames[1] });
+            } else if (isGhost) {
+                if (this.format.mode !== 'firstTo' || this.format.legs !== 1 || this.format.sets !== 1) {
+                    throw new RangeError('Een Ghost Player speelt één leg.');
+                }
+                const legId = document.getElementById('x01GhostLeg').value;
+                const candidates = await this.loadGhostCandidates(players[0].id, startScore);
+                const selected = candidates.find(candidate => candidate.sourceLegId === legId);
+                if (!selected) throw new RangeError('Kies een beschikbare leg van deze speler en startscore.');
+                ghost = { ...selected, cursor: 0 };
+                playerNames.push(`Ghost · ${playerNames[0]}`);
+                players.push({ kind: 'ai', displayName: playerNames[1] });
+            }
+            started = await dartLabStore.startSession('x01', {
+                startingScore: startScore,
+                format: this.format,
+                ...(careerSetup ? { career: careerSetup.career } : {}),
+                ...(bot ? { opponent: { type: 'bot', ...bot } } : {}),
+                ...(ghost ? { opponent: { type: 'ghost', sourceSessionId: ghost.sourceSessionId,
+                    sourceLegId: ghost.sourceLegId } } : {})
+            }, players);
+        } catch (error) {
+            console.error('X01-wedstrijd kon niet worden gestart:', error);
+            showToast(error.message || 'De wedstrijd kon niet worden opgeslagen en is niet gestart.', 'error');
+            return false;
+        }
+        this.cancelOpponentTurn();
+        this.careerMatch = careerSetup ? careerSetup.career : null;
         this.legsToWinSet = X01Game.winsNeeded(this.format.mode, this.format.legs);
         this.setsToWinMatch = X01Game.winsNeeded(this.format.mode, this.format.sets);
 
         this.startingScore = startScore;
-        this.statisticsGameId = Statistics.newGameId();
-        this.players = playerNames.map(name => ({
+        this.statisticsGameId = started.session.id;
+        this.players = playerNames.map((name, index) => ({
             name,
+            playerId: players[index].id || null,
+            ...(index === 1 && ghost ? { kind: 'ghost', ghost }
+                : players[index].kind === 'ai' ? { kind: 'ai', bot } : {}),
             remaining: startScore,
             lastVisit: null,
             legs: 0,
             sets: 0,
             inputMode: PlayerNames.getInputMode(name, 'x01') || 'manual'
         }));
+        try {
+            await dartLabEvents.dispatchPersisted(started.event);
+        } catch (error) {
+            console.error('X01-startgebeurtenis kon niet worden verwerkt:', error);
+            showToast('De wedstrijd is gestart, maar een gebeurtenis kon niet worden verwerkt.', 'error');
+        }
         this.legStarterIndex = 1;
         this.legNumber = 0;
         this.setNumber = 1;
         this.setWon = false;
         this.finished = false;
+        this.domainSetId = null;
+        this.domainSetNumber = 0;
+        this.legStartedAt = null;
         this.legFinished = false;
         this.resetVisitInput();
         this.statusMessage = '';
@@ -263,13 +593,29 @@ class X01Game {
         document.getElementById('x01Screen').classList.add('match-active');
         document.getElementById('x01Setup').classList.add('hidden');
         document.getElementById('x01Match').classList.remove('hidden');
-        this.startLeg();
+        this.showScreen('x01Screen');
+        await this.startLeg();
+        if (recommendation) showToast(`${bot.config.label}: ${recommendation.explanation}`);
         window.scrollTo(0, 0);
+        return true;
     }
 
-    startLeg() {
+    async startLeg() {
         if (this.finished) return;
 
+        const nextSetNumber = this.setWon ? this.setNumber + 1 : this.setNumber;
+        if (typeof dartLabStore !== 'undefined' && this.statisticsGameId &&
+            nextSetNumber !== this.domainSetNumber) {
+            try {
+                const set = await dartLabStore.createSet(this.statisticsGameId, nextSetNumber, { format: this.format });
+                this.domainSetId = set.id;
+                this.domainSetNumber = nextSetNumber;
+            } catch (error) {
+                console.error('X01-set kon niet worden opgeslagen:', error);
+                showToast('De volgende set kon niet worden opgeslagen.', 'error');
+                return;
+            }
+        }
         if (this.setWon) {
             this.setNumber++;
             this.legNumber = 0;
@@ -279,6 +625,7 @@ class X01Game {
         this.legStarterIndex = (this.legStarterIndex + 1) % this.players.length;
         this.currentPlayerIndex = this.legStarterIndex;
         this.legFinished = false;
+        this.legStartedAt = new Date().toISOString();
         this.resetVisitInput();
         this.players.forEach(player => {
             player.remaining = this.startingScore;
@@ -290,10 +637,55 @@ class X01Game {
         this.statusType = '';
         this.renderMatch();
         Caller.start();
+        const saved = await this.persistCheckpoint();
+        if (saved) this.scheduleOpponentTurn();
     }
 
     get isLocked() {
-        return this.finished || this.legFinished;
+        return this.finished || this.legFinished || this.isOpponentTurn;
+    }
+
+    get isOpponentTurn() {
+        const player = this.players[this.currentPlayerIndex];
+        return Boolean(player && (player.kind === 'ai' || player.kind === 'ghost'));
+    }
+
+    cancelOpponentTurn() {
+        if (this.opponentTimer !== null) clearTimeout(this.opponentTimer);
+        this.opponentTimer = null;
+        this.opponentGeneration++;
+    }
+
+    scheduleOpponentTurn() {
+        if (!this.isOpponentTurn || this.finished || this.legFinished || !this.isMatchVisible ||
+            this.opponentTimer !== null) return;
+        const generation = this.opponentGeneration;
+        const sessionId = this.statisticsGameId;
+        const player = this.players[this.currentPlayerIndex];
+        this.setStatus(`${player.name} is aan zet.`);
+        const timer = setTimeout(() => {
+            if (this.opponentTimer === timer) this.opponentTimer = null;
+            if (generation !== this.opponentGeneration || sessionId !== this.statisticsGameId ||
+                !this.isOpponentTurn || this.finished || this.legFinished || !this.isMatchVisible) return;
+            let result;
+            if (player.kind === 'ghost') {
+                if (!X01Ghost.validatePlayback(player.ghost, this.startingScore, player.remaining)) {
+                    this.setStatus('De opgeslagen Ghost-beurt is ongeldig.', 'error');
+                    showToast('De opgeslagen Ghost-beurt is ongeldig.', 'error');
+                    return;
+                }
+                const visit = player.ghost.visits[player.ghost.cursor++];
+                result = { darts: visit.darts, points: visit.visitPoints,
+                    remaining: visit.scoreAfter, outcome: visit.outcome };
+            } else {
+                result = X01Bot.visit(player.remaining, player.bot.config);
+            }
+            const darts = result.darts.length ? result.darts.map(dart => dart.label).join(' · ') : null;
+            if (result.outcome === 'checkout') this.finishLeg(result.points, darts);
+            else this.endTurn(result.points, result.outcome === 'bust', result.remaining,
+                `${player.name}: ${darts || `${result.points} punten`}${result.outcome === 'bust' ? ' · bust' : ''}.`, darts);
+        }, player.kind === 'ghost' ? 1000 : player.bot.delay);
+        this.opponentTimer = timer;
     }
 
     // Wist de huidige beurt en sluit een open finish-bevestiging.
@@ -315,6 +707,7 @@ class X01Game {
         const player = this.players[this.currentPlayerIndex];
         player.inputMode = mode;
         PlayerNames.saveInputMode(player.name, 'x01', mode);
+        this.persistCheckpoint();
     }
 
     setInputMode(mode) {
@@ -360,6 +753,7 @@ class X01Game {
         this.manualScore = value;
         this.setStatus('');
         this.renderInput();
+        this.persistCheckpoint();
     }
 
     manualDigit(digit) {
@@ -372,6 +766,7 @@ class X01Game {
         this.manualScore = next;
         this.setStatus('');
         this.renderInput();
+        this.persistCheckpoint();
     }
 
     clearLast() {
@@ -386,6 +781,7 @@ class X01Game {
         }
         this.setStatus('');
         this.renderInput();
+        this.persistCheckpoint();
     }
 
     submitVisit() {
@@ -418,6 +814,7 @@ class X01Game {
             document.getElementById('x01DartboardMode').disabled = true;
             this.setStatus('Bevestig dat je laatste pijl een dubbel was.', 'warning');
             this.renderInput();
+            this.persistCheckpoint();
             return;
         }
 
@@ -425,7 +822,7 @@ class X01Game {
     }
 
     confirmManualFinish(isDouble) {
-        if (this.pendingManualScore === null) return;
+        if (this.isLocked || this.pendingManualScore === null) return;
 
         const score = this.pendingManualScore;
         const player = this.players[this.currentPlayerIndex];
@@ -452,6 +849,7 @@ class X01Game {
             this.activeDartIndex = Math.min(requestedIndex, firstEmpty);
         }
         this.renderInput();
+        this.persistCheckpoint();
     }
 
     selectKeyboardDart(button) {
@@ -476,6 +874,7 @@ class X01Game {
             : result.type === 'checkout' ? 'Checkout! Verwerk de worp om de leg af te sluiten.' : '',
         result.type === 'bust' ? 'error' : result.type === 'checkout' ? 'success' : '');
         this.renderInput();
+        this.persistCheckpoint();
     }
 
     evaluateKeyboardDarts() {
@@ -558,10 +957,12 @@ class X01Game {
         }
     }
 
-    endTurn(points, isBust, remaining, message) {
+    endTurn(points, isBust, remaining, message, botDarts = null) {
         const player = this.players[this.currentPlayerIndex];
         this.recordVisit(points, isBust ? 'bust' : 'scored', isBust ? player.remaining : remaining);
-        player.lastVisit = isBust ? `BUST (${points})` : `${points} punten`;
+        player.lastVisit = botDarts
+            ? `${botDarts} · ${isBust ? 'BUST' : `${points} punten`}`
+            : isBust ? `BUST (${points})` : `${points} punten`;
         if (!isBust) player.remaining = remaining;
 
         this.resetVisitInput();
@@ -571,13 +972,20 @@ class X01Game {
         this.statusType = isBust ? 'error' : '';
         this.renderMatch();
         Caller.score(isBust ? 0 : points);
+        const sessionId = this.statisticsGameId;
+        const generation = this.opponentGeneration;
+        this.persistCheckpoint().then(saved => {
+            if (saved && sessionId === this.statisticsGameId && generation === this.opponentGeneration) {
+                this.scheduleOpponentTurn();
+            }
+        });
     }
 
-    finishLeg(points) {
+    finishLeg(points, botDarts = null) {
         const player = this.players[this.currentPlayerIndex];
         this.recordVisit(points, 'checkout', 0);
         player.remaining = 0;
-        player.lastVisit = `${points} punten · finish`;
+        player.lastVisit = `${botDarts ? `${botDarts} · ` : ''}${points} punten · finish`;
         player.legs++;
         this.legFinished = true;
 
@@ -603,14 +1011,18 @@ class X01Game {
         this.resetVisitInput();
         this.renderMatch();
         Caller.score(points, this.finished);
+        this.completionWrite = this.persistCompletedLeg(player);
+        this.persistCheckpoint();
     }
 
     recordVisit(points, outcome, scoreAfter) {
         const player = this.players[this.currentPlayerIndex];
+        if (player.kind === 'ai' || player.kind === 'ghost') return;
         const keyboard = this.inputMode !== 'manual';
         const dartsUsed = keyboard ? this.evaluateKeyboardDarts().dartsUsed : 0;
         Statistics.recordVisit({
-            gameId: this.statisticsGameId, game: 'x01', player: player.name,
+            gameId: this.statisticsGameId, sessionId: this.statisticsGameId, playerId: player.playerId,
+            game: 'x01', player: player.name,
             playerIndex: this.currentPlayerIndex, startingScore: this.startingScore,
             set: this.setNumber, leg: this.legNumber, target: null,
             detail: keyboard ? 'darts' : 'visit', visitPoints: points,
@@ -621,6 +1033,34 @@ class X01Game {
                 ...(dart.coordinates ? { coordinates: dart.coordinates } : {})
             })) : []
         });
+    }
+
+    async leave() {
+        if (!this.statisticsGameId || this.finished) {
+            this.cancelOpponentTurn();
+            if (this.careerMatch) {
+                await this.completionWrite;
+                await dartLabCareerController.open(this.careerMatch.playerId);
+            } else {
+                this.showScreen('gameSelectionScreen');
+            }
+            return;
+        }
+        if (!confirm('Deze X01-wedstrijd afbreken en teruggaan?')) return;
+        this.cancelOpponentTurn();
+        try {
+            const event = await dartLabStore.finishSession(
+                this.statisticsGameId, 'abandoned', [], 'game.abandoned'
+            );
+            if (event) await dartLabEvents.dispatchPersisted(event);
+            await refreshActiveSessions();
+            if (this.careerMatch) await dartLabCareerController.open(this.careerMatch.playerId);
+            else this.showScreen('gameSelectionScreen');
+        } catch (error) {
+            console.error('X01-sessie kon niet als afgebroken worden opgeslagen:', error);
+            showToast('De wedstrijd kon niet als afgebroken worden opgeslagen.', 'error');
+            this.scheduleOpponentTurn();
+        }
     }
 
     describeTally(player) {
@@ -649,13 +1089,17 @@ class X01Game {
             document.getElementById(`x01PlayerNameDisplay${index}`).textContent = player.name;
             document.getElementById(`x01PlayerTally${index}`).textContent = this.describeTally(player);
             document.getElementById(`x01PlayerScore${index}`).textContent = player.remaining;
-            this.renderCheckout(index, player.remaining);
+            if (player.kind === 'ghost') {
+                document.getElementById(`x01Checkout${index}`).textContent = '';
+            } else {
+                this.renderCheckout(index, player.remaining);
+            }
             const visit = document.getElementById(`x01PlayerVisit${index}`);
             visit.textContent = player.lastVisit || '';
             visit.hidden = !player.lastVisit;
             document.getElementById(`x01PlayerCard${index}`).classList.toggle(
                 'active',
-                !this.isLocked && index === this.currentPlayerIndex
+                !this.finished && !this.legFinished && index === this.currentPlayerIndex
             );
         });
 
@@ -668,6 +1112,9 @@ class X01Game {
         document.getElementById('x01InputPanel').hidden = this.isLocked;
         document.getElementById('x01NextLeg').classList.toggle('hidden', !this.legFinished || this.finished);
         document.getElementById('x01NewGame').classList.toggle('hidden', !this.finished);
+        document.getElementById('x01NewGame').setAttribute('aria-label',
+            this.careerMatch ? 'Terug naar carrière' : 'Nieuw X01 spel');
+        document.getElementById('x01NewGame').textContent = this.careerMatch ? '↩' : '↻';
         this.renderInput();
     }
 

@@ -106,6 +106,219 @@ test('Bob’s 27 applies hits, missed-visit penalties and elimination', () => {
     assert.equal(state.score, -9);
 });
 
+test('Bob’s 27 practice variant continues below zero and undo restores the final dart', () => {
+    const state = practice.create('bob', { continueBelowZero: true });
+    throwLabels(state, ['D1', ...Array(59).fill('Miss')]);
+    assert.equal(state.done, false);
+    assert.equal(state.target, 21);
+    assert.equal(state.totalHits, 1);
+    throwLabels(state, ['DBull', 'Miss', 'Miss']);
+    assert.equal(state.done, true);
+    assert.equal(state.targetsAttempted, 21);
+    assert.equal(state.totalHits, 2);
+    assert.equal(state.darts, 63);
+    assert.equal(practice.undo(state), true);
+    assert.equal(state.done, false);
+    assert.equal(state.target, 21);
+    assert.equal(state.totalHits, 2);
+    assert.equal(state.darts, 62);
+});
+
+test('Around the Clock applies target types, required hits, bull finish and undo', () => {
+    const state = practice.create('around-clock', {
+        targetType: 'double', requiredHits: 2, bullFinish: true
+    }, 1000);
+    throwLabels(state, ['S1', 'D1', 'D1', 'T2'], 2000);
+    assert.equal(state.target, 2);
+    assert.deepEqual(state.targetStats[0], { target: 1, darts: 3, hits: 2 });
+    assert.deepEqual(state.targetStats[1], { target: 2, darts: 1, hits: 0 });
+    assert.equal(practice.undo(state), true);
+    assert.equal(state.targetStats[1].darts, 0);
+    for (let number = 2; number <= 20; number++) {
+        throwLabels(state, [`D${number}`, `D${number}`], 3000);
+    }
+    throwLabels(state, ['Bull', 'DBull', 'DBull'], 4000);
+    assert.equal(state.done, true);
+    assert.equal(state.completedAllTargets, true);
+    assert.equal(state.totalHits, 42);
+    assert.equal(state.darts, 44);
+    assert.equal(state.endedAt - state.startedAt, 3000);
+});
+
+test('Around the Clock handles variants, limits and deadline without inventing darts', () => {
+    const any = practice.create('around-clock', { targetType: 'any', dartLimit: 2 }, 1000);
+    throwLabels(any, ['T1', 'D2'], 2000);
+    assert.equal(any.target, 3);
+    assert.equal(any.done, true);
+    assert.equal(any.completedAllTargets, false);
+    assert.equal(practice.undo(any), true);
+    assert.equal(any.done, false);
+    assert.equal(any.target, 2);
+
+    for (const [type, wrong, right] of [
+        ['single', 'D1', 'S1'], ['double', 'S1', 'D1'], ['triple', 'S1', 'T1']
+    ]) {
+        const state = practice.create('around-clock', { targetType: type }, 1000);
+        throwLabels(state, [wrong, right], 2000);
+        assert.equal(state.target, 2);
+        assert.equal(state.totalHits, 1);
+    }
+    const timed = practice.create('around-clock', { targetType: 'any', minutes: 1 }, 1000);
+    throwLabels(timed, ['S1'], 61000);
+    assert.equal(timed.darts, 0);
+    assert.equal(timed.endedAt, 61000);
+    assert.equal(timed.completedAllTargets, false);
+    assert.throws(() => practice.create('around-clock', { targetType: 'invalid' }), RangeError);
+    assert.throws(() => practice.create('around-clock', { targetType: 'any', requiredHits: 0 }), RangeError);
+});
+
+test('Catch 40 scores actual checkout darts, applies busts and restores undo', () => {
+    const state = practice.create('catch-40');
+    throwLabels(state, ['T15', 'D8']);
+    assert.deepEqual(state.attempts[0], { target: 61, darts: 2, success: true, points: 3 });
+    throwLabels(state, ['S2', 'S20', 'D20']);
+    assert.deepEqual(state.attempts[1], { target: 62, darts: 3, success: true, points: 2 });
+    throwLabels(state, ['T20']);
+    assert.equal(state.remaining, 3);
+    throwLabels(state, ['S2']);
+    assert.equal(state.remaining, 63);
+    assert.equal(state.slots, 3);
+    throwLabels(state, ['S13', 'DBull']);
+    assert.deepEqual(state.attempts[2], { target: 63, darts: 4, success: true, points: 1 });
+    assert.equal(practice.undo(state), true);
+    assert.equal(state.target, 63);
+    assert.equal(state.score, 5);
+    assert.equal(state.remaining, 50);
+
+    const afterBust = practice.create('catch-40');
+    throwLabels(afterBust, ['T20', 'S1', 'S20', 'D20']);
+    assert.deepEqual(afterBust.attempts[0], { target: 61, darts: 4, success: true, points: 1 });
+});
+
+test('Catch 40 plays all targets and awards the special 99 checkout', () => {
+    const state = practice.create('catch-40');
+    throwLabels(state, Array(38 * 6).fill('Miss'));
+    assert.equal(state.target, 99);
+    throwLabels(state, ['T19', 'S10', 'D16']);
+    assert.deepEqual(state.attempts[38], { target: 99, darts: 3, success: true, points: 3 });
+    throwLabels(state, ['T20', 'D20']);
+    assert.equal(state.done, true);
+    assert.equal(state.target, 101);
+    assert.equal(state.attempts.length, 40);
+    assert.equal(state.score, 6);
+});
+
+test('121 Challenge locks three-dart finishes and returns to the lock after failure', () => {
+    const state = practice.create('challenge-121', { maximumAttempts: 4 });
+    throwLabels(state, ['T20', 'T11', 'D14']);
+    assert.equal(state.target, 122);
+    assert.equal(state.banker, 121);
+    throwLabels(state, ['T18', 'T18', 'D7']);
+    assert.equal(state.target, 123);
+    assert.equal(state.banker, 122);
+    throwLabels(state, Array(9).fill('Miss'));
+    assert.equal(state.target, 122);
+    assert.equal(state.score, 122);
+    assert.equal(state.done, false);
+    assert.equal(practice.undo(state), true);
+    assert.equal(state.target, 123);
+    assert.equal(state.slots, 8);
+    throwLabels(state, ['Miss', ...Array(9).fill('Miss')]);
+    assert.equal(state.done, true);
+    assert.equal(state.goalReached, false);
+    assert.equal(state.attempts.length, 4);
+});
+
+test('121 Challenge accepts configurable goals, last-dart finishes and busts', () => {
+    const state = practice.create('challenge-121', {
+        initialTarget: 40, maximumTarget: 41, dartLimit: 3, maximumAttempts: 2
+    });
+    throwLabels(state, ['Miss', 'Miss', 'D20', 'S1', 'D20']);
+    assert.equal(state.done, true);
+    assert.equal(state.goalReached, true);
+    assert.equal(state.score, 41);
+    assert.equal(state.banker, 41);
+    const bust = practice.create('challenge-121', {
+        initialTarget: 40, maximumTarget: 40, dartLimit: 2, maximumAttempts: 1
+    });
+    throwLabels(bust, ['T20']);
+    assert.equal(bust.done, true);
+    assert.equal(bust.goalReached, false);
+    assert.equal(bust.attempts[0].darts, 1);
+    assert.throws(() => practice.create('challenge-121', { initialTarget: 122, maximumTarget: 121 }), RangeError);
+});
+
+test('JDC Challenge tracks Shanghai bonuses, doubles and stage transitions', () => {
+    const state = practice.create('jdc-challenge');
+    throwLabels(state, ['S10', 'D10', 'T10']);
+    assert.equal(state.score, 160);
+    assert.equal(state.shanghaiBonuses, 1);
+    throwLabels(state, Array(15).fill('Miss'));
+    assert.equal(state.stage, 2);
+    assert.equal(state.target, 1);
+    throwLabels(state, ['D1', ...Array(19).fill('Miss'), 'DBull']);
+    assert.equal(state.stage, 3);
+    assert.equal(state.target, 16);
+    assert.deepEqual(state.stageScores, [160, 150, 0]);
+    throwLabels(state, ['S16', 'D16', 'T16', ...Array(12).fill('Miss')]);
+    assert.equal(state.done, true);
+    assert.equal(state.darts, 54);
+    assert.equal(state.score, 506);
+    assert.deepEqual(state.stageScores, [160, 150, 196]);
+    assert.equal(state.shanghaiBonuses, 2);
+    assert.equal(practice.undo(state), true);
+    assert.equal(state.done, false);
+    assert.equal(state.darts, 53);
+});
+
+test('JDC Challenge ignores non-target hits and only awards Shanghai for all three segment types', () => {
+    const state = practice.create('jdc-challenge');
+    throwLabels(state, ['S10', 'S10', 'D11']);
+    assert.equal(state.score, 20);
+    assert.equal(state.shanghaiBonuses, 0);
+    throwLabels(state, Array(15).fill('Miss'));
+    throwLabels(state, ['D2', ...Array(19).fill('Miss'), 'Bull']);
+    assert.equal(state.stageScores[1], 0);
+});
+
+test('Scoring Challenge handles presets, target restrictions and partial final visits', () => {
+    const any = practice.create('scoring-challenge', { dartLimit: 30, scoringTarget: 'any' });
+    throwLabels(any, Array(30).fill('T20'));
+    assert.equal(any.done, true);
+    assert.equal(any.score, 1800);
+    assert.equal(any.scoringVisits.length, 10);
+    const twenties = practice.create('scoring-challenge', { dartLimit: 100, scoringTarget: '20' });
+    throwLabels(twenties, ['T19', 'D20', ...Array(97).fill('Miss'), 'T20']);
+    assert.equal(twenties.score, 100);
+    assert.equal(twenties.targetHits, 2);
+    assert.equal(twenties.scoringVisits.length, 34);
+    assert.deepEqual(twenties.scoringVisits[33], { score: 60, darts: 1 });
+    assert.equal(twenties.done, true);
+    const nineteens = practice.create('scoring-challenge', { dartLimit: 60, scoringTarget: '19' });
+    throwLabels(nineteens, ['T20', 'T19']);
+    assert.equal(nineteens.score, 57);
+    assert.throws(() => practice.create('scoring-challenge', { dartLimit: 31, scoringTarget: 'any' }), RangeError);
+});
+
+test('Scoring Challenge fixes random targets for the session and restores them on undo', () => {
+    const random = Math.random;
+    Math.random = () => 0;
+    try {
+        const state = practice.create('scoring-challenge', { dartLimit: 30, scoringTarget: 'random' });
+        throwLabels(state, ['T1', 'S20', 'Miss']);
+        assert.equal(state.score, 3);
+        assert.equal(state.targetHits, 1);
+        assert.equal(state.scoringTargets[1], 1);
+        assert.equal(practice.undo(state), true);
+        assert.equal(state.darts, 2);
+        assert.equal(state.scoringTargets[1], 1);
+        throwLabels(state, ['S1']);
+        assert.equal(state.score, 4);
+    } finally {
+        Math.random = random;
+    }
+});
+
 test('Double Doubles requires two in one three-dart visit', () => {
     const state = practice.create('doubles');
     throwLabels(state, ['D1', 'Miss', 'Miss']);

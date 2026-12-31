@@ -67,12 +67,13 @@ class Dartboard {
             const end = start + 18;
             const single = index % 2 === 0 ? '#252925' : '#e5d8b8';
             const ring = index % 2 === 0 ? '#c83e3d' : '#31875a';
-            [[15.9, 99, single], [99, 107, ring], [107, 162, single], [162, 170, ring]]
-                .forEach(([inner, outer, color]) => add('path', {
+            [[15.9, 99, single, 'S'], [99, 107, ring, 'T'], [107, 162, single, 'S'], [162, 170, ring, 'D']]
+                .forEach(([inner, outer, color, prefix]) => add('path', {
                     d: sector(inner, outer, start, end),
                     fill: color,
                     stroke: '#9a9d8e',
-                    'stroke-width': 0.6
+                    'stroke-width': 0.6,
+                    'data-dart': `${prefix}${number}`
                 }));
             const [x, y] = point(183, index * 18);
             add('text', {
@@ -80,8 +81,16 @@ class Dartboard {
                 'text-anchor': 'middle', 'dominant-baseline': 'central'
             }, String(number));
         });
-        add('circle', { cx: 200, cy: 200, r: 15.9, fill: '#31875a', stroke: '#9a9d8e', 'stroke-width': 0.6 });
-        add('circle', { cx: 200, cy: 200, r: 6.35, fill: '#c83e3d', stroke: '#9a9d8e', 'stroke-width': 0.6 });
+        add('circle', { cx: 200, cy: 200, r: 15.9, fill: '#31875a', stroke: '#9a9d8e', 'stroke-width': 0.6, 'data-dart': 'Bull' });
+        add('circle', { cx: 200, cy: 200, r: 6.35, fill: '#c83e3d', stroke: '#9a9d8e', 'stroke-width': 0.6, 'data-dart': 'DBull' });
+    }
+
+    setTargetFilter(isAllowed) {
+        [this.board, this.zoom].forEach(board => {
+            board.querySelectorAll('[data-dart]').forEach(segment => {
+                segment.classList.toggle('dartboard-off-target', Boolean(isAllowed && !isAllowed(segment.getAttribute('data-dart'))));
+            });
+        });
     }
 
     setEnabled(enabled) {

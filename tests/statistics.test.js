@@ -228,12 +228,12 @@ test('Half-It slaat locaties voor bull en speciale opdrachten op en overschrijft
         updateHalfItBoardEnabled = () => {};
         selectHalfItBoardDart({ label: 'D20', points: 40, coordinates: { x: 200, y: 35 } });
         selectHalfItBoardDart({ label: 'Miss', points: 0 });
-        selectHalfItBoardDart({ label: 'S1', points: 1, coordinates: { x: 220, y: 100 } });
+        selectHalfItBoardDart({ label: 'D20', points: 40, coordinates: { x: 200, y: 35 } });
         processSpecialResult(true);
     `);
     const special = app.run('Statistics.getVisits()[1]');
     assert.equal(special.outcome, 'scored');
-    assert.equal(special.scoreAfter, 41);
+    assert.equal(special.scoreAfter, 80);
     assert.deepEqual({ ...special.darts[0].coordinates }, { x: 200, y: 35 });
 });
 
@@ -330,6 +330,44 @@ test('Half-It kleurdoelen komen overeen met het getekende bord inclusief bull', 
     assert.equal(app.run("new HalfItGame().checkColorMatch(5, 3, 'green')"), true);
     assert.equal(app.run("new HalfItGame().checkColorMatch(25, 1, 'green')"), true);
     assert.equal(app.run("new HalfItGame().checkColorMatch(25, 2, 'red')"), true);
+});
+
+test('Half-It bord staat bij doelopdrachten alleen passende vakken en MISS toe', () => {
+    const app = createApp();
+    app.run(`
+        game = new HalfItGame();
+        game.initGame(['Ana'], 'easy');
+        game.currentRoundIndex = 3;
+        game.specialMissions[0] = { type: 'even' };
+        window.specialThrows = [null, null, null];
+        specialBoardIndex = 0;
+        halfItBoardMode = true;
+        checkAllThrowsFilled = () => {};
+        updateHalfItBoardEnabled = () => {};
+        selectHalfItBoardDart({ label: 'D1', points: 2 });
+    `);
+    assert.equal(app.run('window.specialThrows[0]'), null);
+    assert.match(app.messages[0], /MISS/);
+    app.run(`
+        selectHalfItBoardDart({ label: 'D2', points: 4 });
+        selectHalfItBoardDart({ label: 'Miss', points: 0 });
+    `);
+    assert.equal(app.run('window.specialThrows[0].number'), 2);
+    assert.equal(app.run('window.specialThrows[1].number'), 0);
+    assert.equal(app.run("isHalfItSpecialTarget({ type: 'odd' }, 0, 'D1')"), true);
+    assert.equal(app.run("isHalfItSpecialTarget({ type: 'even' }, 0, 'Bull')"), false);
+    assert.equal(app.run("isHalfItSpecialTarget({ type: 'color', color: 'green' }, 0, 'Bull')"), true);
+    assert.equal(app.run("isHalfItSpecialTarget({ type: 'color', color: 'green' }, 0, 'DBull')"), false);
+    assert.equal(app.run("isHalfItSpecialTarget({ type: 'sequence', sequence: ['red', 'green', 'red'] }, 1, 'Bull')"), true);
+    assert.equal(app.run("isHalfItSpecialTarget({ type: 'sequence', sequence: ['red', 'green', 'red'] }, 0, 'Bull')"), false);
+    assert.equal(app.run("isHalfItSpecialTarget({ type: 'doubles', count: 1 }, 0, 'DBull')"), true);
+    assert.equal(app.run("isHalfItSpecialTarget({ type: 'triples', count: 1 }, 0, 'D20')"), false);
+    assert.equal(app.run("isHalfItSpecialTarget({ type: 'specific_double', number: 20 }, 0, 'D19')"), false);
+    assert.equal(app.run("isHalfItSpecialTarget({ type: 'specific_triple', number: 20 }, 0, 'T20')"), true);
+    const keyboard = app.run("generateKeyboardHTML({ type: 'specific_double', number: 20 }, 0)");
+    assert.match(keyboard, /disabled>D19<\/button>/);
+    assert.match(keyboard, /"[^>]*>D20<\/button>/);
+    assert.doesNotMatch(keyboard, /disabled>D20<\/button>/);
 });
 
 test('X01 onthoudt per speler de keuze bij beurtwissel, nieuwe leg en nieuw spel', () => {
