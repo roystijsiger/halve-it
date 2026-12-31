@@ -112,10 +112,10 @@
                 undone.has(`${event.sessionId}:${payload.actionId}`) ||
                 !Number.isInteger(payload.order) || payload.order < 1 || payload.order > 63) return;
             const dart = checkout.getDart(payload.label);
-            if (!dart) return;
+            if (!dart && payload.onTarget !== false) return;
             const number = Math.floor((payload.order - 1) / 3) + 1;
             const target = number === 21 ? 'DBull' : `D${number}`;
-            addTarget(target, Date.parse(event.occurredAt), 1, dart.label === target ? 1 : 0);
+            addTarget(target, Date.parse(event.occurredAt), 1, dart && dart.label === target ? 1 : 0);
         });
         const segments = [...targets.values()].sort((a, b) => a.label.localeCompare(b.label, 'nl', { numeric: true }));
         const doubles = segments.filter(segment => segment.label.startsWith('D')).reduce((summary, segment) => ({

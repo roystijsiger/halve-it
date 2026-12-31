@@ -280,7 +280,7 @@ class HalfItGame {
                 // Tel punten van alle worpen die aan de eis voldoen (oneven of even)
                 const isOdd = mission.type === 'odd';
                 throws.forEach(t => {
-                    if (t.number === 0) return; // Miss telt niet mee
+                    if (t.number < 1 || t.number > 20) return;
                     const meetsCondition = isOdd ? (t.number % 2 === 1) : (t.number % 2 === 0);
                     if (meetsCondition) {
                         totalPoints += t.points;

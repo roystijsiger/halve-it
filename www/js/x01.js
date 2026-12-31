@@ -49,7 +49,8 @@ class X01Game {
                     won: player === winner,
                     score: this.format.sets > 1 ? player.sets : player.legs,
                     sets: player.sets,
-                    legs: player.legs
+                    legs: player.legs,
+                    ...(this.careerMatch ? { careerStats: player.careerStats || null } : {})
                 }))
             : [];
         try {
@@ -167,6 +168,11 @@ class X01Game {
         });
         Object.assign(this, { pendingCheckout: null }, state, { statisticsGameId: session.id, checkpointWrite: Promise.resolve() });
         this.careerMatch = session.metadata && session.metadata.career || null;
+        if (this.careerMatch) {
+            this.players.forEach(player => {
+                if (!player.careerStats) player.careerStats = { points: 0, darts: 0, complete: false };
+            });
+        }
         document.getElementById('x01MatchFormat').textContent =
             `${this.startingScore} · ${X01Game.describeMatchFormat(this.format)}`;
         document.getElementById('x01Screen').classList.add('match-active');
@@ -614,6 +620,7 @@ class X01Game {
             lastVisit: null,
             legs: 0,
             sets: 0,
+            ...(careerSetup ? { careerStats: { points: 0, darts: 0, complete: true } } : {}),
             inputMode: PlayerNames.getInputMode(name, 'x01') || 'manual'
         }));
         try {
@@ -729,9 +736,10 @@ class X01Game {
                 result = X01Bot.visit(player.remaining, player.bot.config);
             }
             const darts = result.darts.length ? result.darts.map(dart => dart.label).join(' · ') : null;
-            if (result.outcome === 'checkout') this.finishLeg(result.points, darts);
+            if (result.outcome === 'checkout') this.finishLeg(result.points, darts, null, result.darts.length);
             else this.endTurn(result.points, result.outcome === 'bust', result.remaining,
-                `${player.name}: ${darts || `${result.points} punten`}${result.outcome === 'bust' ? ' · bust' : ''}.`, darts);
+                `${player.name}: ${darts || `${result.points} punten`}${result.outcome === 'bust' ? ' · bust' : ''}.`,
+                darts, null, result.darts.length);
         };
         let timer;
         const startTimer = delay => {
@@ -1160,8 +1168,25 @@ class X01Game {
         else this.endTurn(pending.points, pending.outcome === 'bust', pending.remaining, pending.message, null, checkout);
     }
 
-    endTurn(points, isBust, remaining, message, botDarts = null, checkout = null) {
+    recordCareerVisit(points, outcome, checkout, botDartsUsed) {
+        if (!this.careerMatch) return;
         const player = this.players[this.currentPlayerIndex];
+        if (!player.careerStats) player.careerStats = { points: 0, darts: 0, complete: false };
+        const stats = player.careerStats;
+        const darts = player.kind === 'ai' ? botDartsUsed
+            : this.inputMode !== 'manual' && points !== null ? this.evaluateKeyboardDarts().dartsUsed
+                : checkout && checkout.dartsUsed;
+        if (!Number.isInteger(darts) || darts < 1 || darts > 3 || (points === null && outcome !== 'bust')) {
+            stats.complete = false;
+            return;
+        }
+        stats.darts += darts;
+        if (outcome !== 'bust') stats.points += points;
+    }
+
+    endTurn(points, isBust, remaining, message, botDarts = null, checkout = null, botDartsUsed = null) {
+        const player = this.players[this.currentPlayerIndex];
+        this.recordCareerVisit(points, isBust ? 'bust' : 'scored', checkout, botDartsUsed);
         this.recordVisit(points, isBust ? 'bust' : 'scored', isBust ? player.remaining : remaining, checkout);
         player.lastVisit = botDarts
             ? `${botDarts} · ${isBust ? 'BUST' : `${points} punten`}`
@@ -1184,8 +1209,9 @@ class X01Game {
         });
     }
 
-    finishLeg(points, botDarts = null, checkout = null) {
+    finishLeg(points, botDarts = null, checkout = null, botDartsUsed = null) {
         const player = this.players[this.currentPlayerIndex];
+        this.recordCareerVisit(points, 'checkout', checkout, botDartsUsed);
         this.recordVisit(points, 'checkout', 0, checkout);
         player.remaining = 0;
         player.lastVisit = `${botDarts ? `${botDarts} · ` : ''}${points} punten · finish`;

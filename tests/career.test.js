@@ -13,6 +13,24 @@ function complete(state, won) {
     return career.applyResult(pending, pending.pendingSessionId, won ? 2 : 1, won ? 1 : 2);
 }
 
+function uiController() {
+    class Element {
+        constructor(tag) {
+            this.tagName = tag;
+            this.children = [];
+            this.className = '';
+            this.style = { setProperty() {} };
+            this.classList = { add: name => { this.className += ` ${name}`; } };
+        }
+        append(...children) { this.children.push(...children); }
+        appendChild(child) { this.children.push(child); return child; }
+        setAttribute() {}
+    }
+    const context = vm.createContext({ document: { createElement: tag => new Element(tag) }, DartLabCareer: career });
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'www', 'js', 'career-ui.js'), 'utf8'), context);
+    return new (vm.runInContext('DartLabCareerController', context))({});
+}
+
 test('season presets play the selected league and a complete knockout tournament', () => {
     for (const [length, rules] of Object.entries(career.SEASONS)) {
         let state = career.create('player-id', length, 42);
@@ -44,6 +62,66 @@ test('loss ends tournament participation, simulates a winner and never pays a re
     assert.equal(career.nextSeason(state).tier, 0);
     assert.deepEqual(complete(career.create('p', 'short', 7), false),
         complete(career.create('p', 'short', 7), false));
+});
+
+test('career standings accumulate actual scored points and darts, without inventing legacy data', () => {
+    let state = career.create('p', 'short', 42);
+    state.pendingSessionId = 'match';
+    const human = { points: 90, darts: 6, complete: false };
+    const opponent = { points: 180, darts: 9, complete: true };
+    state = career.applyResult(state, 'match', 2, 1, human, opponent);
+    const played = state.league[0].find(match => match.home === career.HUMAN || match.away === career.HUMAN);
+    const humanRow = career.standings(state).find(row => row.id === career.HUMAN);
+    const rivalId = played.home === career.HUMAN ? played.away : played.home;
+    const rivalRow = career.standings(state).find(row => row.id === rivalId);
+    assert.equal(humanRow.scoredPoints, 90);
+    assert.equal(humanRow.darts, 6);
+    assert.equal(humanRow.averageComplete, false);
+    assert.equal(rivalRow.scoredPoints, 180);
+    assert.equal(rivalRow.darts, 9);
+    assert.equal(rivalRow.averageComplete, true);
+    const simulated = state.league[0].find(match => match !== played);
+    assert.ok(simulated.homeStats.darts > 0 && simulated.awayStats.darts > 0);
+    assert.equal(simulated.homeStats.complete, true);
+
+    state.pendingSessionId = 'legacy';
+    state = career.applyResult(state, 'legacy', 1, 2);
+    const afterLegacy = career.standings(state).find(row => row.id === career.HUMAN);
+    assert.equal(afterLegacy.darts, 6);
+    assert.equal(afterLegacy.averageComplete, false);
+    state.pendingSessionId = 'invalid';
+    assert.throws(() => career.applyResult(state, 'invalid', 2, 0,
+        { points: 5, darts: 0, complete: true }), /ongeldig/);
+});
+
+test('tournament brackets preserve actual winner pairings and show unknown future rounds', () => {
+    const controller = uiController();
+    const player = { displayName: 'Ana' };
+    for (const length of ['short', 'long']) {
+        let state = career.create('p', length, 42);
+        for (let round = 0; round < career.SEASONS[length].leagueRounds; round++) state = complete(state, true);
+        const columns = panel => panel.children[2].children[0].children;
+        const cards = column => column.children[1].children.map(slot => slot.children[0]);
+        const pending = columns(controller.renderTournament(state, player));
+        assert.ok(cards(pending[1]).every(card => card.children[0].children[0].textContent === 'Nog te bepalen'));
+        while (state.phase !== 'season-complete') state = complete(state, true);
+        const finished = columns(controller.renderTournament(state, player));
+        for (let round = 0; round < finished.length - 1; round++) {
+            const previous = cards(finished[round]);
+            const next = cards(finished[round + 1]);
+            const winner = card => {
+                const rows = card.children;
+                return rows[Number(rows[0].children[2].textContent) > Number(rows[1].children[2].textContent) ? 0 : 1]
+                    .children[0].textContent;
+            };
+            next.forEach((card, index) => {
+                assert.deepEqual(card.children.map(row => row.children[0].textContent),
+                    [winner(previous[index * 2]), winner(previous[index * 2 + 1])]);
+            });
+        }
+    }
+    assert.equal(controller.average({ points: 90, darts: 6, complete: false }), '45.0*');
+    assert.equal(controller.average(null), '—');
 });
 
 test('opponents have distinct valid scoring and double profiles at each tier', () => {
@@ -113,14 +191,16 @@ test('career session reservation and crash recovery are atomic and profile-isola
     assert.equal((await store.list('gameSessions')).length, 1);
     assert.equal((await store.get('settings', `career:${player.id}`)).value.pendingSessionId, session.id);
     await store.finishSession(session.id, 'completed', [
-        { playerId: player.id, legs: 2, won: true },
-        { playerId: null, legs: 1, won: false }
+        { playerId: player.id, legs: 2, won: true, careerStats: { points: 301, darts: 21, complete: true } },
+        { playerId: null, legs: 1, won: false, careerStats: { points: 250, darts: 18, complete: true } }
     ]);
     const controller = new Controller(store);
     const [first, retry] = await Promise.all([
         controller.reconcile(player.id), controller.reconcile(player.id)
     ]);
     assert.equal(first.history.length, 1);
+    const recoveredMatch = first.league[0].find(match => match.home === career.HUMAN || match.away === career.HUMAN);
+    assert.equal((recoveredMatch.home === career.HUMAN ? recoveredMatch.homeStats : recoveredMatch.awayStats).points, 301);
     assert.equal(retry.history.length, 1);
     assert.equal((await controller.reconcile(player.id)).rankingPoints, 10);
     assert.equal((await store.get('settings', `career:${other.id}`)).value.history.length, 0);

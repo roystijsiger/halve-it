@@ -827,9 +827,10 @@ function recordedActionDarts(sessionId, playerId, events) {
     return sessionEvents.filter(event => event.type === 'dart.thrown' &&
         event.payload.playerId === playerId && !correctedIds.has(event.payload.actionId))
         .map(event => {
-            const label = String(event.payload.label || '');
+            const label = event.payload.label;
             return {
-                type: label === 'DBull' || label.startsWith('D') ? 'double' :
+                type: typeof label !== 'string' || !label ? 'unknown' :
+                    label === 'DBull' || label.startsWith('D') ? 'double' :
                     label.startsWith('T') ? 'triple' : 'other'
             };
         });

@@ -73,7 +73,9 @@ class DartLabCareerController {
                     human.won === bot.won || human.won !== (human.data.legs > bot.data.legs)) {
                     throw new Error('De uitslag van de carrièrewedstrijd is onvolledig of ongeldig.');
                 }
-                next = DartLabCareer.applyResult(state, session.id, human.data.legs, bot.data.legs);
+                next = DartLabCareer.applyResult(state, session.id, human.data.legs, bot.data.legs,
+                    human.data.careerStats === undefined ? null : human.data.careerStats,
+                    bot.data.careerStats === undefined ? null : bot.data.careerStats);
             } else {
                 throw new Error('De carrièrewedstrijd heeft een onbekende status.');
             }
@@ -164,6 +166,131 @@ class DartLabCareerController {
         return id === DartLabCareer.HUMAN ? player.displayName : DartLabCareer.opponent(id).name;
     }
 
+    average(stats) {
+        return stats && stats.darts > 0
+            ? `${(stats.points * 3 / stats.darts).toFixed(1)}${stats.complete ? '' : '*'}`
+            : '—';
+    }
+
+    roundName(matches) {
+        return matches === 1 ? 'Finale' : matches === 2 ? 'Halve finale'
+            : matches === 4 ? 'Kwartfinale' : `Laatste ${matches * 2}`;
+    }
+
+    renderStandings(state, player) {
+        const panel = this.element('details', '', 'x01-card career-panel career-data-panel');
+        panel.open = state.phase === 'league';
+        panel.appendChild(this.element('summary', 'Competitiestand'));
+        const scroll = this.element('div', '', 'career-table-scroll');
+        scroll.tabIndex = 0;
+        scroll.setAttribute('role', 'region');
+        scroll.setAttribute('aria-label', 'Competitiestand, horizontaal scrollbaar');
+        const table = this.element('table', '', 'career-standings');
+        const caption = this.element('caption', 'Competitiestand van dit seizoen');
+        table.appendChild(caption);
+        const head = document.createElement('thead');
+        const header = document.createElement('tr');
+        [
+            ['#', 'Positie'], ['Speler', 'Speler'], ['G', 'Gespeeld'], ['W', 'Gewonnen'],
+            ['V', 'Verloren'], ['Legs', 'Legs voor en tegen'], ['+/-', 'Legsaldo'],
+            ['Gem.', 'Gemiddelde per drie pijlen'], ['Ptn', 'Competitiepunten']
+        ].forEach(([text, title]) => {
+            const cell = this.element('th', text);
+            cell.scope = 'col';
+            cell.title = title;
+            header.appendChild(cell);
+        });
+        head.appendChild(header);
+        table.appendChild(head);
+        const body = document.createElement('tbody');
+        DartLabCareer.standings(state).forEach((row, index) => {
+            const tr = this.element('tr', '', row.id === DartLabCareer.HUMAN ? 'career-row-player' : '');
+            const position = this.element('td', String(index + 1), 'career-position');
+            const name = this.element('th', this.name(row.id, player), 'career-player-name');
+            name.scope = 'row';
+            if (row.id === DartLabCareer.HUMAN) name.appendChild(this.element('span', 'Jij', 'career-you'));
+            tr.append(position, name);
+            const difference = row.legsFor - row.legsAgainst;
+            const stats = { points: row.scoredPoints, darts: row.darts, complete: row.averageComplete };
+            [row.played, row.won, row.lost, `${row.legsFor}–${row.legsAgainst}`,
+                difference > 0 ? `+${difference}` : difference, this.average(stats), row.points]
+                .forEach((value, cellIndex) => {
+                    tr.appendChild(this.element('td', String(value), cellIndex === 6 ? 'career-points' : ''));
+                });
+            body.appendChild(tr);
+        });
+        table.appendChild(body);
+        scroll.appendChild(table);
+        panel.append(scroll, this.element('p',
+            'Gem. = werkelijk gemiddelde per drie pijlen. * = onvolledig; — = geen bekende pijlen. G = gespeeld, W = winst, V = verlies.',
+            'career-note'));
+        return panel;
+    }
+
+    renderTournament(state, player) {
+        const panel = this.element('details', '', 'x01-card career-panel career-data-panel');
+        panel.open = state.phase === 'tournament' || state.phase === 'season-complete';
+        panel.appendChild(this.element('summary', 'Toernooischema'));
+        panel.appendChild(this.element('p', 'Volg de wedstrijden van links naar rechts.', 'career-note'));
+        const scroll = this.element('div', '', 'career-bracket-scroll');
+        scroll.tabIndex = 0;
+        scroll.setAttribute('role', 'region');
+        scroll.setAttribute('aria-label', 'Toernooischema, horizontaal scrollbaar');
+        const bracket = this.element('div', '', 'career-bracket');
+        const firstCount = DartLabCareer.SEASONS[state.seasonLength].tournamentPlayers / 2;
+        const roundCount = Math.log2(firstCount) + 1;
+        const orders = Array(roundCount);
+        orders[roundCount - 1] = [0];
+        for (let round = roundCount - 2; round >= 0; round--) {
+            const count = firstCount / (2 ** round);
+            orders[round] = orders[round + 1].flatMap(index => [index, count - 1 - index]);
+        }
+        orders.forEach((order, roundIndex) => {
+            const column = this.element('section', '', 'career-bracket-round');
+            column.appendChild(this.element('h3', this.roundName(order.length)));
+            const track = this.element('div', '', 'career-bracket-track');
+            track.style.setProperty('--bracket-rows', String(firstCount));
+            order.forEach((matchIndex, position) => {
+                const match = (state.tournament.rounds[roundIndex] || [])[matchIndex];
+                const slot = this.element('div', '',
+                    `career-bracket-slot${roundIndex === roundCount - 1 ? ' career-bracket-final' : ''}`);
+                const span = 2 ** roundIndex;
+                slot.style.gridRow = `${position * span + 1} / span ${span}`;
+                const card = this.element('div', '', 'career-bracket-match');
+                if (match && match.id === state.nextMatchId) card.classList.add('career-bracket-next');
+                const finished = match && match.homeLegs !== null;
+                ['home', 'away'].forEach(side => {
+                    const id = match && match[side];
+                    const score = match && match[`${side}Legs`];
+                    const other = match && match[`${side === 'home' ? 'away' : 'home'}Legs`];
+                    const row = this.element('div', '', 'career-bracket-player');
+                    if (id === DartLabCareer.HUMAN) row.classList.add('career-bracket-you');
+                    if (finished && score > other) row.classList.add('career-bracket-winner');
+                    const name = this.element('span', id ? this.name(id, player) : 'Nog te bepalen', 'career-bracket-name');
+                    const average = this.element('span', this.average(match && match[`${side}Stats`]), 'career-bracket-average');
+                    average.title = 'Werkelijk gemiddelde per drie pijlen';
+                    const result = this.element('strong', finished ? String(score) : '–', 'career-bracket-score');
+                    row.setAttribute('aria-label', `${name.textContent}, gemiddelde ${average.textContent}, ` +
+                        `legs ${finished ? score : 'nog niet gespeeld'}`);
+                    row.append(name, average, result);
+                    card.appendChild(row);
+                });
+                slot.appendChild(card);
+                track.appendChild(slot);
+            });
+            column.appendChild(track);
+            bracket.appendChild(column);
+        });
+        scroll.appendChild(bracket);
+        panel.appendChild(scroll);
+        panel.appendChild(this.element('p',
+            'Getallen naast namen zijn werkelijke driepijlsgemiddelden. * = onvolledig; — = geen bekende pijlen.',
+            'career-note'));
+        if (state.tournament.winner) panel.appendChild(this.element('p',
+            `🏆 Winnaar: ${this.name(state.tournament.winner, player)}`, 'career-champion'));
+        return panel;
+    }
+
     render(player, state) {
         const content = document.getElementById('careerContent');
         content.replaceChildren();
@@ -180,16 +307,28 @@ class DartLabCareerController {
             return;
         }
         const tier = DartLabCareer.TIERS[state.tier];
-        const summary = this.element('section', '', 'x01-card career-panel');
+        const summary = this.element('section', '', 'x01-card career-panel career-hero');
         summary.append(
-            this.element('h2', `${tier.name} · seizoen ${state.season}`),
-            this.element('p', `${state.rankingPoints} rankingpunten · £${state.prizeMoney} virtueel · ${state.trophies.length} trofeeën`),
+            this.element('p', 'JOUW CARRIÈRE', 'career-eyebrow'),
+            this.element('h2', tier.name),
+            this.element('p', `Seizoen ${state.season}`, 'career-season-label')
+        );
+        const stats = this.element('div', '', 'career-hero-stats');
+        [[state.rankingPoints, 'Ranking'], [`£${state.prizeMoney}`, 'Prijzengeld'], [state.trophies.length, 'Trofeeën']]
+            .forEach(([value, label]) => {
+                const tile = this.element('div', '', 'career-hero-stat');
+                tile.append(this.element('strong', String(value)), this.element('span', label));
+                stats.appendChild(tile);
+            });
+        summary.append(
+            stats,
             this.element('p', tier.promotion === null ? 'Je speelt op het hoogste niveau.' :
-                `Volgende tour: ${DartLabCareer.TIERS[state.tier + 1].name} vanaf ${tier.promotion} rankingpunten aan het einde van een seizoen.`)
+                `Volgende tour: ${DartLabCareer.TIERS[state.tier + 1].name} vanaf ${tier.promotion} rankingpunten aan het einde van een seizoen.`,
+                'career-note')
         );
         content.appendChild(summary);
 
-        const next = this.element('section', '', 'x01-card career-panel');
+        const next = this.element('section', '', 'x01-card career-panel career-next');
         if (state.phase === 'season-complete') {
             next.append(this.element('h2', 'Seizoen afgerond'),
                 this.element('p', 'Bekijk hieronder je uitslagen en begin daarna aan een nieuw seizoen.'),
@@ -198,12 +337,17 @@ class DartLabCareerController {
             const match = DartLabCareer.currentMatch(state);
             const rival = DartLabCareer.opponent(match.home === DartLabCareer.HUMAN ? match.away : match.home);
             const config = DartLabCareer.opponentConfig(state.tier, rival.index);
+            const rivalStanding = DartLabCareer.standings(state).find(row => row.id === rival.id);
+            const rivalAverage = rivalStanding ? this.average({
+                points: rivalStanding.scoredPoints, darts: rivalStanding.darts, complete: rivalStanding.averageComplete
+            }) : '—';
             next.append(
+                this.element('p', 'VOLGENDE WEDSTRIJD', 'career-eyebrow'),
                 this.element('h2', state.phase === 'league'
                     ? `Competitie · ronde ${state.round + 1}/${state.league.length}`
-                    : `Toernooi · ronde ${state.tournament.rounds.length}`),
+                    : `Toernooi · ${this.roundName(state.tournament.rounds[state.tournament.rounds.length - 1].length)}`),
                 this.element('p', `Tegen ${rival.name} · ${rival.style}`, 'career-opponent'),
-                this.element('p', `Richtgemiddelde ${config.targetAverage} · dubbelkans ${Math.round(config.doubleAccuracy * 100)}% per pijl · favoriete dubbel ${config.preferredDoubles[0]}`),
+                this.element('p', `Competitiegemiddelde ${rivalAverage} · ingestelde dubbelkans ${Math.round(config.doubleAccuracy * 100)}% per pijl · favoriete dubbel ${config.preferredDoubles[0]}`),
                 this.element('p', `${tier.score} · first to 2 legs · dubbel uit`)
             );
             if (state.pendingSessionId) {
@@ -216,28 +360,8 @@ class DartLabCareerController {
         }
         content.appendChild(next);
 
-        const standings = this.element('details', '', 'x01-card career-panel');
-        standings.appendChild(this.element('summary', 'Competitiestand'));
-        const table = this.element('ol', '', 'career-standings');
-        DartLabCareer.standings(state).forEach(row => {
-            table.appendChild(this.element('li',
-                `${this.name(row.id, player)} · ${row.points} pt · ${row.won}W ${row.lost}V · legs ${row.legsFor}–${row.legsAgainst}`));
-        });
-        standings.appendChild(table);
-        content.appendChild(standings);
-
-        if (state.tournament) {
-            const tournament = this.element('details', '', 'x01-card career-panel');
-            tournament.appendChild(this.element('summary', 'Toernooischema'));
-            state.tournament.rounds.forEach((round, index) => {
-                tournament.appendChild(this.element('h3', `Ronde ${index + 1}`));
-                round.forEach(match => tournament.appendChild(this.element('p',
-                    `${this.name(match.home, player)} ${match.homeLegs === null ? '–' : match.homeLegs + '–' + match.awayLegs} ${this.name(match.away, player)}`)));
-            });
-            if (state.tournament.winner) tournament.appendChild(this.element('p',
-                `Winnaar: ${this.name(state.tournament.winner, player)}`));
-            content.appendChild(tournament);
-        }
+        if (state.tournament) content.appendChild(this.renderTournament(state, player));
+        content.appendChild(this.renderStandings(state, player));
         const history = this.element('details', '', 'x01-card career-panel');
         history.appendChild(this.element('summary', `Carrièrehistorie en trofeeën (${state.history.length})`));
         if (!state.history.length) history.appendChild(this.element('p', 'Je hebt nog geen wedstrijden gespeeld.'));
@@ -245,7 +369,7 @@ class DartLabCareerController {
             const tour = DartLabCareer.TIERS.find(item => item.id === entry.tier);
             history.appendChild(this.element('p', entry.type === 'match'
                 ? `Seizoen ${entry.season} · ${tour.name} · ${entry.stage === 'league' ? 'competitie' : 'toernooi'}: ${entry.won ? 'winst' : 'verlies'} ${entry.humanLegs}–${entry.opponentLegs} tegen ${this.name(entry.opponentId, player)} (+${entry.ranking} pt, £${entry.money})`
-                : `Seizoen ${entry.season} · ${tour.name}: competitieplek ${entry.leaguePosition}, toernooiwinnaar ${this.name(entry.tournamentWinner, player)}.`));
+                : `Seizoen ${entry.season} · ${tour.name}: competitieplek ${entry.leaguePosition}, toernooiwinnaar ${this.name(entry.tournamentWinner, player)}.`, 'career-history-entry'));
         });
         state.trophies.forEach(trophy => history.appendChild(this.element('p',
             `🏆 Seizoen ${trophy.season}: ${DartLabCareer.TIERS.find(item => item.id === trophy.tier).name} · ${trophy.type === 'league' ? 'competitiewinnaar' : 'toernooiwinnaar'}`)));

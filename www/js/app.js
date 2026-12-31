@@ -888,9 +888,9 @@ function selectHalfItBoardDart(dart) {
     const hit = dartForHalfIt(dart);
     if (round.type === 'special') {
         if (specialBoardIndex >= 3) return;
-        if (!isHalfItSpecialTarget(game.getCurrentSpecialMission(), specialBoardIndex, dart.label)) {
-            showToast('Dit vak hoort niet bij de opdracht. Gebruik MISS voor een misser.', 'error');
-            return;
+        const mission = game.getCurrentSpecialMission();
+        if (['odd', 'even', 'color', 'sequence', 'doubles', 'triples', 'specific_double', 'specific_triple'].includes(mission.type)) {
+            hit.onTarget = dart.label !== 'Miss' && isHalfItSpecialTarget(mission, specialBoardIndex, dart.label);
         }
         window.specialThrows[specialBoardIndex] = hit;
         document.getElementById(`specialDisplay${specialBoardIndex}`).textContent = dart.label;
@@ -1976,7 +1976,8 @@ function processSpecialResult(success) {
             darts: throws.map((dart, index) => dart ? {
                 position: index + 1, number: dart.number || null,
                 multiplier: dart.number ? dart.multiplier : null,
-                points: dart.number ? dart.points : null, onTarget: null,
+                points: dart.number ? dart.points : null,
+                onTarget: typeof dart.onTarget === 'boolean' ? dart.onTarget : null,
                 ...(dart.coordinates ? { coordinates: dart.coordinates } : {})
             } : null)
         });

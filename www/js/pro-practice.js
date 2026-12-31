@@ -628,6 +628,7 @@ class ProPractice {
         this.checkpointWrite = Promise.resolve();
         this.difficultyRequest = 0;
         this.survivalInputMode = 'single';
+        this.fullInput = false;
     }
 
     init() {
@@ -636,6 +637,11 @@ class ProPractice {
         document.querySelectorAll('[data-pro-dart]').forEach(button => {
             button.addEventListener('click', () => this.throwDart(button.dataset.label));
         });
+        document.getElementById('proInputDetails').addEventListener('click', () => {
+            this.fullInput = !this.fullInput;
+            this.renderGame();
+        });
+        document.getElementById('proRaceTarget').addEventListener('change', () => this.renderGame());
         document.getElementById('proPracticeBtn').addEventListener('click', () => this.open());
         [
             ['bob27Btn', ProPracticeEngine.presets.find(preset => preset.mode === 'bob')],
@@ -752,6 +758,7 @@ class ProPractice {
 
     open() {
         this.clearTimer();
+        this.fullInput = false;
         document.getElementById('proPracticeScreen').classList.remove('survival-active');
         document.getElementById('proSelection').hidden = false;
         document.getElementById('proSetup').hidden = true;
@@ -1229,6 +1236,7 @@ class ProPractice {
             throw new Error('De opgeslagen Practice Like a Pro-status is ongeldig.');
         }
         this.selectedPreset = preset;
+        this.fullInput = false;
         this.state = saved.state;
         this.participants = saved.participants;
         this.actionEventIds = saved.actionEventIds;
@@ -1278,7 +1286,14 @@ class ProPractice {
             await this.tick();
             return;
         }
-        const dart = CheckoutEngine.getDart(label);
+        const missedTarget = label === 'target-miss';
+        if (missedTarget && !ProPractice.compactTargets(this.state,
+            document.getElementById('proRaceTarget').value)) {
+            throw new Error('Een doelmisser is bij deze opdracht niet beschikbaar.');
+        }
+        const dart = missedTarget
+            ? { label: 'Naast doel', points: 0, number: null, segment: 'unknown', isDouble: false }
+            : CheckoutEngine.getDart(label);
         if (!dart) throw new Error(`Onbekende pijl: ${label}`);
         const aim = this.state.mode === 'race' ? document.getElementById('proRaceTarget').value : null;
         const playerIndex = ['race', 'banker', 'capture-board'].includes(this.state.mode)
@@ -1302,8 +1317,9 @@ class ProPractice {
         await this.queueDomainEvent('dart.thrown', {
             actionId,
             playerId: this.participants[playerIndex] ? this.participants[playerIndex].id : null,
-            label: dart.label,
-            points: dart.points,
+            label: missedTarget ? null : dart.label,
+            points: missedTarget ? null : dart.points,
+            ...(missedTarget ? { onTarget: false } : {}),
             order: this.state.darts,
             target: aim || null,
             ...(challenge ? { challenge } : {})
@@ -1487,6 +1503,74 @@ class ProPractice {
         }
     }
 
+    static compactTargets(state, aim) {
+        const forNumber = number => Number.isInteger(number) && number >= 1 && number <= 20
+            ? [`S${number}`, `D${number}`, `T${number}`] : null;
+        const exact = (type, number) => {
+            if (type === 'bullseye') return ['Bull', 'DBull'];
+            if (type === 'number' || type === 'any') return forNumber(number);
+            const prefix = { single: 'S', double: 'D', triple: 'T' }[type];
+            return prefix && Number.isInteger(number) && number >= 1 && number <= 20
+                ? [`${prefix}${number}`] : null;
+        };
+        const allDoubles = () => Array.from({ length: 20 }, (_, index) => `D${index + 1}`).concat('DBull');
+        const allTriples = () => Array.from({ length: 20 }, (_, index) => `T${index + 1}`);
+        const challenge = state.challenge || {};
+        switch (state.mode) {
+            case 'timedBull': return ['Bull', 'DBull'];
+            case 'bob':
+            case 'doubles': return state.target === 21 ? ['Bull', 'DBull'] : exact('double', state.target);
+            case 'around-clock': return state.target === 21 ? ['Bull', 'DBull'] : exact(state.targetType, state.target);
+            case 'jdc-challenge':
+                return state.stage === 2
+                    ? (state.target === 21 ? ['Bull', 'DBull'] : exact('double', state.target))
+                    : forNumber(state.target);
+            case 'twenties': return forNumber(20);
+            case 'golf': return forNumber(state.target);
+            case 'scoring-challenge':
+                if (state.scoringTarget === 'any') return null;
+                return forNumber(state.scoringTarget === 'random'
+                    ? state.scoringTargets[Math.floor(state.darts / 3)] : Number(state.scoringTarget));
+            case 'race': return typeof aim === 'string' && state.open[state.player].includes(aim)
+                ? (aim === 'DBull' ? ['Bull', 'DBull'] : [aim]) : null;
+            case 'sniper':
+            case 'time-attack': return exact(challenge.type, challenge.number);
+            case 'survival':
+                if (challenge.type === 'triple') return allTriples();
+                return exact(challenge.type, challenge.number);
+            case 'boss-battle': return exact(challenge.mechanic, challenge.number);
+            case 'tower-climb':
+                if (challenge.type === 'double') return allDoubles();
+                if (challenge.type === 'pair') {
+                    const first = forNumber(challenge.number);
+                    const second = forNumber(challenge.otherNumber);
+                    return first && second ? [...first, ...second] : null;
+                }
+                return exact(challenge.type, challenge.number);
+            case 'combo-rush':
+                if (challenge.type === 'double' && !challenge.specific) return allDoubles();
+                if (challenge.type === 'triple' && !challenge.specific) return allTriples();
+                return exact(challenge.type, challenge.number);
+            default: return null;
+        }
+    }
+
+    renderCompactInput(labels) {
+        const container = document.getElementById('proCompactInput');
+        const signature = labels.join('|');
+        if (container.dataset.targets === signature) return;
+        container.dataset.targets = signature;
+        container.replaceChildren();
+        [...labels, 'target-miss'].forEach(label => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'x01-key x01-special';
+            button.textContent = label === 'target-miss' ? 'Naast doel' : label === 'DBull' ? 'DBULL' : label.toUpperCase();
+            button.addEventListener('click', () => this.throwDart(label));
+            container.appendChild(button);
+        });
+    }
+
     renderGame() {
         const s = this.state;
         let target = '';
@@ -1655,21 +1739,40 @@ class ProPractice {
         const survivalStatus = document.getElementById('proSurvivalStatus');
         survivalStatus.hidden = !['survival', 'tower-climb'].includes(s.mode);
         const arcadeMode = PRO_ARCADE_MODES.includes(s.mode);
-        const bullOnly = s.mode === 'timedBull' ||
-            (['bob', 'around-clock'].includes(s.mode) && s.target === 21) ||
-            (s.mode === 'jdc-challenge' && s.stage === 2 && s.target === 21) ||
-            (['time-attack', 'sniper'].includes(s.mode) && s.challenge.type === 'bullseye');
+        const raceField = document.getElementById('proRaceField');
+        raceField.hidden = s.mode !== 'race';
+        const select = document.getElementById('proRaceTarget');
+        if (s.mode === 'race' && !s.done) {
+            const previous = select.value;
+            select.innerHTML = '';
+            s.open[s.player].filter(label => !s.aimed.includes(label)).forEach(label => {
+                const option = document.createElement('option');
+                option.value = label;
+                option.textContent = label;
+                select.appendChild(option);
+            });
+            if (Array.from(select.options).some(option => option.value === previous)) select.value = previous;
+        }
+        const targets = ProPractice.compactTargets(s, select.value);
+        const compact = Boolean(targets && !this.fullInput);
+        document.getElementById('proCompactInput').hidden = !compact;
+        const details = document.getElementById('proInputDetails');
+        details.hidden = !targets;
+        details.textContent = this.fullInput ? 'Snelle invoer' : 'Alle vakken tonen';
+        details.setAttribute('aria-pressed', String(this.fullInput));
+        if (compact) this.renderCompactInput(targets);
         document.getElementById('proPracticeScreen').classList.toggle('survival-active', arcadeMode);
         document.getElementById('proGame').classList.toggle('survival-game', arcadeMode);
-        document.getElementById('proSurvivalInputModes').hidden = !arcadeMode || bullOnly;
+        document.getElementById('proSurvivalInputModes').hidden = !arcadeMode || compact;
         document.querySelectorAll('[data-survival-input]').forEach(button => {
             button.setAttribute('aria-pressed', String(button.dataset.survivalInput === this.survivalInputMode));
         });
         [['single', 'proSingles'], ['double', 'proDoubles'], ['triple', 'proTriples']]
             .forEach(([mode, id]) => {
                 document.getElementById(id).parentElement.hidden =
-                    bullOnly || (arcadeMode && mode !== this.survivalInputMode);
+                    compact || (arcadeMode && mode !== this.survivalInputMode);
             });
+        document.getElementById('proSpecials').hidden = compact;
         if (['survival', 'tower-climb'].includes(s.mode)) {
             const health = document.getElementById('proSurvivalHealth');
             document.getElementById('proSurvivalHealthLabel').textContent = `Levens ${s.lives}/${s.startingLives}`;
@@ -1695,20 +1798,6 @@ class ProPractice {
         document.getElementById('proStop').hidden = s.done;
         document.getElementById('proAgain').hidden = !s.done;
         document.getElementById('proUndo').disabled = s.history.length === 0;
-        const raceField = document.getElementById('proRaceField');
-        raceField.hidden = s.mode !== 'race';
-        if (s.mode === 'race' && !s.done) {
-            const select = document.getElementById('proRaceTarget');
-            const previous = select.value;
-            select.innerHTML = '';
-            s.open[s.player].filter(label => !s.aimed.includes(label)).forEach(label => {
-                const option = document.createElement('option');
-                option.value = label;
-                option.textContent = label;
-                select.appendChild(option);
-            });
-            if (Array.from(select.options).some(option => option.value === previous)) select.value = previous;
-        }
     }
 }
 

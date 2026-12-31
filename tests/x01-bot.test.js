@@ -217,3 +217,54 @@ test('a bot winner is recorded without marking the human as winner', async () =>
     assert.equal(results.find(result => result.name === 'Human').won, false);
     assert.equal(results.find(result => result.name === 'Bot').won, true);
 });
+
+test('career averages use actual darts, count busts as zero and flag unknown visits', () => {
+    const { game } = controller();
+    game.careerMatch = { matchId: 'career' };
+    game.players.forEach(player => { player.careerStats = { points: 0, darts: 0, complete: true }; });
+    game.recordCareerVisit(80, 'scored', null, 3);
+    game.recordCareerVisit(60, 'bust', null, 2);
+    assert.deepEqual({ ...game.players[1].careerStats }, { points: 80, darts: 5, complete: true });
+
+    game.currentPlayerIndex = 0;
+    game.inputMode = 'keyboard';
+    game.keyboardDarts = [
+        { label: 'S20', points: 20, isDouble: false },
+        { label: 'D20', points: 40, isDouble: true }, null
+    ];
+    game.recordCareerVisit(60, 'checkout', null, null);
+    game.inputMode = 'manual';
+    game.recordCareerVisit(80, 'scored', null, null);
+    game.recordCareerVisit(40, 'checkout', { dartsUsed: 1 }, null);
+    assert.deepEqual({ ...game.players[0].careerStats }, { points: 100, darts: 3, complete: false });
+    assert.deepEqual(JSON.parse(JSON.stringify(game.checkpointState())).players[1].careerStats,
+        { points: 80, darts: 5, complete: true });
+});
+
+test('a career bot turn records its actual darts and stores the result at completion', async () => {
+    const { game, callbacks, context } = controller();
+    game.careerMatch = { matchId: 'career' };
+    game.players.forEach(player => { player.careerStats = { points: 0, darts: 0, complete: true }; });
+    context.X01Bot = { visit: () => ({
+        darts: [{ label: 'T20' }, { label: 'S20' }, { label: 'Miss' }],
+        points: 80, remaining: 221, outcome: 'scored'
+    }) };
+    game.scheduleOpponentTurn();
+    await Promise.resolve();
+    [...callbacks.values()][0]();
+    await Promise.resolve();
+    assert.deepEqual({ ...game.players[1].careerStats }, { points: 80, darts: 3, complete: true });
+    let results;
+    context.dartLabStore = {
+        async recordLeg() { return {}; },
+        async finishSession(session, status, value) { results = value; return {}; }
+    };
+    context.dartLabEvents = { async dispatchPersisted() {} };
+    context.refreshActiveSessions = async () => {};
+    game.finished = true;
+    game.format = { sets: 1 };
+    game.players[1].legs = 2;
+    await game.persistCompletedLeg(game.players[1]);
+    assert.deepEqual({ ...results.find(result => result.name === 'Bot').careerStats },
+        { points: 80, darts: 3, complete: true });
+});

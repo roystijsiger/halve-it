@@ -586,28 +586,35 @@ test('Half-It kleurdoelen komen overeen met het getekende bord inclusief bull', 
     assert.equal(app.run("new HalfItGame().checkColorMatch(25, 2, 'red')"), true);
 });
 
-test('Half-It bord staat bij doelopdrachten alleen passende vakken en MISS toe', () => {
+test('Half-It bord bewaart ook treffers buiten het doel met hun locatie', () => {
     const app = createApp();
     app.run(`
         game = new HalfItGame();
         game.initGame(['Ana'], 'easy');
         game.currentRoundIndex = 3;
         game.specialMissions[0] = { type: 'even' };
+        game.players[0].score = 100;
         window.specialThrows = [null, null, null];
         specialBoardIndex = 0;
         halfItBoardMode = true;
         checkAllThrowsFilled = () => {};
         updateHalfItBoardEnabled = () => {};
-        selectHalfItBoardDart({ label: 'D1', points: 2 });
+        selectHalfItBoardDart({ label: 'D1', points: 2, coordinates: { x: 220, y: 40 } });
     `);
-    assert.equal(app.run('window.specialThrows[0]'), null);
-    assert.match(app.messages[0], /MISS/);
+    assert.equal(app.run('window.specialThrows[0].number'), 1);
+    assert.equal(app.run('window.specialThrows[0].onTarget'), false);
     app.run(`
         selectHalfItBoardDart({ label: 'D2', points: 4 });
         selectHalfItBoardDart({ label: 'Miss', points: 0 });
     `);
-    assert.equal(app.run('window.specialThrows[0].number'), 2);
-    assert.equal(app.run('window.specialThrows[1].number'), 0);
+    assert.equal(app.run('window.specialThrows[1].number'), 2);
+    assert.equal(app.run('window.specialThrows[2].number'), 0);
+    assert.equal(app.run('window.specialThrows[2].onTarget'), false);
+    app.run(`processSpecialResult(true);`);
+    const visit = app.run('Statistics.getVisits()[0]');
+    assert.equal(visit.scoreAfter, 104);
+    assert.deepEqual({ ...visit.darts[0].coordinates }, { x: 220, y: 40 });
+    assert.deepEqual(Array.from(visit.darts, dart => dart.onTarget), [false, true, false]);
     assert.equal(app.run("isHalfItSpecialTarget({ type: 'odd' }, 0, 'D1')"), true);
     assert.equal(app.run("isHalfItSpecialTarget({ type: 'even' }, 0, 'Bull')"), false);
     assert.equal(app.run("isHalfItSpecialTarget({ type: 'color', color: 'green' }, 0, 'Bull')"), true);
@@ -622,6 +629,10 @@ test('Half-It bord staat bij doelopdrachten alleen passende vakken en MISS toe',
     assert.match(keyboard, /disabled>D19<\/button>/);
     assert.match(keyboard, /"[^>]*>D20<\/button>/);
     assert.doesNotMatch(keyboard, /disabled>D20<\/button>/);
+    assert.equal(app.run(`game.validateSpecialMission([
+        {number:25,multiplier:1,points:25}, {number:0,multiplier:0,points:0},
+        {number:0,multiplier:0,points:0}
+    ], {type:'odd'}).success`), false);
 });
 
 test('X01 onthoudt per speler de keuze bij beurtwissel, nieuwe leg en nieuw spel', () => {

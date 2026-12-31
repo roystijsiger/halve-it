@@ -147,12 +147,15 @@
         const players = [opponent(match.home), opponent(match.away)];
         const configs = players.map(player => opponentConfig(state.tier, player.index));
         const scores = [0, 0];
+        const stats = players.map(() => ({ points: 0, darts: 0, complete: true }));
         for (let leg = 0; scores[0] < FIRST_TO && scores[1] < FIRST_TO; leg++) {
             const remaining = [TIERS[state.tier].score, TIERS[state.tier].score];
             let turn = leg % 2;
             let completed = false;
             for (let visit = 0; visit < 2000; visit++) {
                 const result = bots.visit(remaining[turn], configs[turn], random);
+                stats[turn].darts += result.darts.length;
+                if (result.outcome !== 'bust') stats[turn].points += result.points;
                 remaining[turn] = result.remaining;
                 if (result.outcome === 'checkout') {
                     scores[turn]++;
@@ -165,15 +168,29 @@
         }
         match.homeLegs = scores[0];
         match.awayLegs = scores[1];
+        match.homeStats = stats[0];
+        match.awayStats = stats[1];
     }
 
     function standings(state) {
         const players = [HUMAN, ...participants(state.season).slice(0, 7)];
-        const rows = new Map(players.map(id => [id, { id, played: 0, won: 0, lost: 0, legsFor: 0, legsAgainst: 0, points: 0 }]));
+        const rows = new Map(players.map(id => [id, {
+            id, played: 0, won: 0, lost: 0, legsFor: 0, legsAgainst: 0, points: 0,
+            scoredPoints: 0, darts: 0, averageComplete: true
+        }]));
         state.league.flat().forEach(match => {
             if (match.homeLegs === null) return;
             const home = rows.get(match.home);
             const away = rows.get(match.away);
+            [[home, match.homeStats], [away, match.awayStats]].forEach(([row, stats]) => {
+                if (!validStats(stats)) {
+                    row.averageComplete = false;
+                } else {
+                    row.scoredPoints += stats.points;
+                    row.darts += stats.darts;
+                    if (!stats.complete) row.averageComplete = false;
+                }
+            });
             home.played++; away.played++;
             home.legsFor += match.homeLegs; home.legsAgainst += match.awayLegs;
             away.legsFor += match.awayLegs; away.legsAgainst += match.homeLegs;
@@ -184,6 +201,12 @@
         return [...rows.values()].sort((a, b) => b.points - a.points ||
             (b.legsFor - b.legsAgainst) - (a.legsFor - a.legsAgainst) ||
             b.legsFor - a.legsFor || a.id.localeCompare(b.id));
+    }
+
+    function validStats(stats) {
+        return stats && Number.isSafeInteger(stats.points) && stats.points >= 0 &&
+            Number.isSafeInteger(stats.darts) && stats.darts >= 0 &&
+            (stats.darts > 0 || stats.points === 0) && typeof stats.complete === 'boolean';
     }
 
     function addTournamentRound(state, entries) {
@@ -241,7 +264,7 @@
         return state;
     }
 
-    function applyResult(original, sessionId, humanLegs, opponentLegs) {
+    function applyResult(original, sessionId, humanLegs, opponentLegs, humanStats = null, opponentStats = null) {
         validate(original);
         if (original.pendingSessionId !== sessionId || !Number.isInteger(humanLegs) ||
             !Number.isInteger(opponentLegs) ||
@@ -249,11 +272,17 @@
                 (opponentLegs === FIRST_TO && humanLegs >= 0 && humanLegs < FIRST_TO))) {
             throw new Error('De carrièrewedstrijd heeft geen geldige uitslag.');
         }
+        if ((humanStats !== null && !validStats(humanStats)) ||
+            (opponentStats !== null && !validStats(opponentStats))) {
+            throw new Error('De carrièregemiddelden zijn ongeldig.');
+        }
         const state = JSON.parse(JSON.stringify(original));
         const match = currentMatch(state);
         const humanHome = match.home === HUMAN;
         match.homeLegs = humanHome ? humanLegs : opponentLegs;
         match.awayLegs = humanHome ? opponentLegs : humanLegs;
+        match.homeStats = humanHome ? humanStats : opponentStats;
+        match.awayStats = humanHome ? opponentStats : humanStats;
         const won = humanLegs > opponentLegs;
         const opponentId = humanHome ? match.away : match.home;
         const ranking = state.phase === 'league' ? (won ? 10 : 2) : (won ? 20 : 5);

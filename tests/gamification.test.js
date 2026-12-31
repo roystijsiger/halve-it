@@ -791,6 +791,10 @@ test('practice actions count actual throws and exclude undone darts', async () =
         actionId: 'action-undone',
         action: 'undo'
     }, { eventId: 'test-dart-correction' });
+    await events.publish('dart.thrown', session.id, {
+        actionId: 'unknown-target-miss', playerId: player.id,
+        label: null, points: null, onTarget: false, order: 2
+    }, { eventId: 'test-unknown-target-miss' });
     const completion = await store.finishSession(session.id, 'completed', [{
         playerId: player.id,
         score: 0,
@@ -799,7 +803,7 @@ test('practice actions count actual throws and exclude undone darts', async () =
     await events.dispatchPersisted(completion);
 
     const summary = (await store.list('gamificationSessions'))[0];
-    assert.equal(summary.knownDarts, 1);
+    assert.equal(summary.knownDarts, 2);
     assert.equal(summary.doubles, 1);
     assert.equal(summary.triples, 0);
     store.close();

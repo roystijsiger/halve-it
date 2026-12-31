@@ -58,6 +58,14 @@ wedstrijden worden lokaal gesimuleerd en beïnvloeden de spelersstatistieken
 niet. Afgebroken wedstrijden kun je opnieuw spelen; afgeronde uitslagen worden
 bij het openen van de carrière zo nodig hersteld.
 
+De competitiestand en het toernooischema tonen werkelijke driepijlsgemiddelden,
+berekend uit geregistreerde punten en pijlen; een bust telt voor nul punten.
+Oude wedstrijden hebben geen bewaarde botgemiddelden. Een sterretje betekent
+dat gegevens ontbreken, bijvoorbeeld bij oudere wedstrijden of totaalinvoer
+zonder bekend aantal pijlen. Een streepje betekent dat geen pijlen bekend zijn.
+Gemiddelden in de stand gaan alleen over competitiewedstrijden van dat seizoen;
+in het toernooischema gelden ze per wedstrijd.
+
 De fictieve tegenstanders hebben individuele richtgemiddelden, speelstijlen en
 dubbelkansen. Een dubbelkans is de ingestelde trefkans per pijl op een dubbel,
 niet een gegarandeerd wedstrijdgemiddelde of checkoutpercentage.
@@ -166,9 +174,12 @@ dartlimiet is ook zelf in te stellen. De banker blijft een checkout binnen
 drie pijlen. Bij Wright en Hamilton is de minimumscore ook zelf in te stellen.
 De timers van Hamilton en Dobey zijn instelbaar; standaard zijn dat
 respectievelijk 15 en 20 minuten. Bij oefeningen met een tijdslimiet staat
-de resterende tijd groot in beeld. Bull warming-up en specifieke bull-doelen
-tonen alleen Bull, DBull en Miss; bij andere doelen blijven de benodigde
-vakknoppen beschikbaar.
+de resterende tijd groot in beeld. Waar de spelregels het toelaten toont snelle
+invoer alleen relevante vakken en **Naast doel**. Daarbij wordt het werkelijk
+geraakte vak niet verzonnen; via **Alle vakken tonen** kun je dat wel vastleggen,
+ook als je naast het doel raakt. Bij score- en checkoutopdrachten blijven alle
+benodigde vakken beschikbaar. Het Half-It-dartbord accepteert ook treffers
+buiten de opdracht, zodat hun werkelijke locatie op de heatmap kan verschijnen.
 
 Bij Stephen Bunting wordt de 501-limiet vóór de wedstrijd bepaald op basis van
 het ingevoerde gemiddelde per drie pijlen: `max(3, rond(501 / gemiddelde))`

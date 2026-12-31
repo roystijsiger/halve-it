@@ -89,6 +89,25 @@ test('known training targets, undo and resumed throws drive specific advice', ()
     assert.deepEqual(report.segments.find(item => item.label === 'D1').recent, { attempts: 3, hits: 0 });
 });
 
+test('a target miss with unknown hit location still counts as a Bob double attempt', () => {
+    const events = [
+        { type: 'dart.thrown', sessionId: 'bob', occurredAt: date,
+            payload: { playerId: 'player', actionId: 'unknown', order: 1, label: null, points: null, onTarget: false } },
+        { type: 'dart.thrown', sessionId: 'bob', occurredAt: date,
+            payload: { playerId: 'player', actionId: 'hit', order: 2, label: 'D1' } },
+        { type: 'dart.thrown', sessionId: 'bob', occurredAt: date,
+            payload: { playerId: 'player', actionId: 'undone', order: 3, label: null, onTarget: false } },
+        { type: 'dart.corrected', sessionId: 'bob', payload: { actionId: 'undone', action: 'undo' } },
+        { type: 'dart.thrown', sessionId: 'bob', occurredAt: date,
+            payload: { playerId: 'other', actionId: 'other', order: 3, label: null, onTarget: false } }
+    ];
+    const report = coach.analyze({
+        playerId: 'player', now, visits: [], results: [], events,
+        sessions: [session('bob', 'pro-practice', { metadata: { engineMode: 'bob' } })]
+    });
+    assert.deepEqual(report.segments.find(item => item.label === 'D1').recent, { attempts: 2, hits: 1 });
+});
+
 test('segment data remains separate by target type and skill rating uses available components', () => {
     const visits = Array.from({ length: 10 }, (_, index) => visit(`v${index}`, 60));
     visits.push(visit('half', 20, {
