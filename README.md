@@ -69,6 +69,45 @@ in het toernooischema gelden ze per wedstrijd.
 De fictieve tegenstanders hebben individuele richtgemiddelden, speelstijlen en
 dubbelkansen. Een dubbelkans is de ingestelde trefkans per pijl op een dubbel,
 niet een gegarandeerd wedstrijdgemiddelde of checkoutpercentage.
+De carrièrebots zijn afgestemd op gemiddelden over gespeelde wedstrijden:
+korte wedstrijden en afzonderlijke beurten kunnen daar flink van afwijken.
+Bots die op een triple mikken kunnen ook een aangrenzende single of triple
+raken; sterkere spelers missen het bedoelde vak minder vaak.
+Bestaande uitslagen en een al gestarte wedstrijd behouden hun instellingen;
+nieuwe wedstrijden gebruiken de aangepaste afstelling.
+
+### Avatar en cosmetics
+
+Open **Avatar aanpassen** in het carrièreprofiel om in de Avatar Studio met
+de categorieknoppen en pijlen je darter aan te passen. Basisitems zijn gratis;
+in de Cosmetic Shop koop je kleding met je beschikbare carrièreprijzengeld.
+De shop groepeert premium shirts, broeken en schoenen apart van beloningen.
+Met **Passen** bekijk je een item op je avatar zonder het te kopen of je
+opgeslagen outfit te veranderen. De premium- en streetwearcollecties bevatten
+ook de extra kleding uit het meegeleverde assetpakket.
+Een X01-overwinning en promotie naar de tweede tour ontgrendelen ieder een
+exclusief shirt. De dartshirts hebben eigen achievements; hun voorwaarden,
+zeldzaamheid en voortgang staan in de shop. Ze zijn niet te koop. Alleen het
+Robin Hood-shirt is voor £250 verkrijgbaar: een echte Robin Hood is niet uit
+de scores te herkennen. Gekochte en vrijgespeelde items staan in Inventory en blijven
+ook na een nieuw seizoen beschikbaar. Alles is uitsluitend visueel en wordt
+met de carrière lokaal en in backups opgeslagen.
+
+Prestaties tellen in voltooide sessies. Een trainingsreeks telt alleen voltooide
+Practice Like a Pro- en Checkout Trainer-sessies op opeenvolgende lokale dagen.
+Bullseyes, T20 en Shanghai vereisen geregistreerde individuele pijlen; voor
+Big Fish 170 en Nine Darter wordt de volledige finish gecontroleerd. Zonder
+die details wordt een oude totaalscore daarvoor niet als bewijs gebruikt.
+Bestaande prestaties en aantoonbare oudere resultaten worden meegenomen zonder
+achteraf XP toe te kennen.
+
+De catalogus in `www/assets/avatar/catalog.js` bevat de keuzes, standaardwaarden,
+laagvolgorde en optionele `price` of `unlock` per item. Voeg bij nieuwe keuzes
+de bijbehorende transparante PNG-varianten toe volgens de padtemplates; de
+optionele `asset` koppelt een catalogus-ID aan een ander laagbestand. De
+serviceworker neemt cataloguslagen automatisch mee voor offline gebruik. De
+bestaande selectie bevat het starterpakket en de beschikbare V3-haaruitbreiding;
+de niet-meegeleverde V2-kapsels zijn niet opgenomen.
 
 ## X01 dartbord
 

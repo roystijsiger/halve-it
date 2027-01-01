@@ -14,8 +14,9 @@ function seeded(seed) {
 }
 
 test('seeded bot visits contain legal darts and obey bust and double-out rules', () => {
-    for (const difficulty of Object.keys(bot.presets)) {
-        const config = bot.configuration(difficulty);
+    const configs = Object.keys(bot.presets).map(difficulty => bot.configuration(difficulty));
+    configs.push({ ...bot.configuration('beginner'), throwModel: 'adjacent-triples-v1' });
+    for (const config of configs) {
         const random = seeded(42);
         for (let score = 2; score <= 180; score++) {
             for (let iteration = 0; iteration < 3; iteration++) {
@@ -96,6 +97,23 @@ test('a missed single target does not count as a hit on the same single', () => 
     assert.notEqual(result.darts[0].label, 'S1');
 });
 
+test('career triple misses can land in adjacent triples or singles', () => {
+    const config = { ...bot.configuration('beginner'), variance: 0, throwModel: 'adjacent-triples-v1' };
+    const firstDart = (roll, direction, settings = config) => {
+        const values = [0.5, roll, direction, 0, 0];
+        return bot.visit(301, settings, () => values.shift()).darts[0].label;
+    };
+    assert.equal(firstDart(0.49, 0.1), 'T1');
+    assert.equal(firstDart(0.49, 0.9), 'T5');
+    assert.equal(firstDart(0.7, 0.1), 'S1');
+    assert.equal(firstDart(0.7, 0.9), 'S5');
+    assert.equal(firstDart(0.999, 0.1), 'Miss');
+    const legacy = { ...config };
+    delete legacy.throwModel;
+    assert.equal(firstDart(0.49, 0.1, legacy), 'S1');
+    assert.throws(() => bot.validate({ ...config, throwModel: 'unknown' }), RangeError);
+});
+
 function controller() {
     const callbacks = new Map();
     const delays = new Map();
@@ -105,7 +123,7 @@ function controller() {
     const document = {
         getElementById(id) {
             if (!elements.has(id)) elements.set(id, {
-                classList: { contains: value => value === 'active' },
+                classList: { contains: value => value === 'active', add() {}, remove() {} },
                 hidden: false,
                 disabled: false
             });
@@ -136,6 +154,19 @@ function controller() {
     game.persistCheckpoint = () => Promise.resolve(true);
     return { game, callbacks, delays, context, recorded: () => recorded };
 }
+
+test('resuming a career match preserves its saved throwing model', () => {
+    for (const throwModel of [undefined, 'adjacent-triples-v1']) {
+        const { game, context } = controller();
+        if (throwModel) game.players[1].bot.config.throwModel = throwModel;
+        const state = JSON.parse(JSON.stringify(game.checkpointState()));
+        game.showScreen = () => {};
+        game.scheduleOpponentTurn = () => {};
+        context.window.scrollTo = () => {};
+        game.resume({ id: 'session', metadata: { career: { playerId: 'human' } } }, { state });
+        assert.equal(game.players[1].bot.config.throwModel, throwModel);
+    }
+});
 
 test('bot turns lock input, cancel safely and do not enter human statistics', async () => {
     const { game, callbacks, recorded } = controller();

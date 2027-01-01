@@ -31,9 +31,204 @@ function createHarness() {
         Backup: vm.runInContext('DartLabBackup', context),
         Config: vm.runInContext('DartLabGamificationConfig', context),
         Gamification: vm.runInContext('DartLabGamification', context),
+        cosmeticMetrics: vm.runInContext('cosmeticMetrics', context),
         indexedDB: new IDBFactory()
     };
 }
+
+test('cosmetic metrics require recorded darts and validate full X01 routes', () => {
+    const { cosmeticMetrics } = createHarness();
+    const evidence = {
+        sessions: [
+            { id: 'x', gameMode: 'x01', status: 'completed', metadata: { startingScore: 501 } },
+            { id: 't', gameMode: 'pro-practice', status: 'completed', completedAt: '2025-03-01T12:00:00Z' }
+        ],
+        participants: [{ sessionId: 'x', playerId: 'p' }, { sessionId: 't', playerId: 'p' }],
+        visits: [], darts: [], results: [{ sessionId: 'x', playerId: 'p', won: true }], events: []
+    };
+    const addVisit = (id, leg, before, after, labels) => {
+        const points = { T20: 60, T19: 57, D12: 24, DBull: 50, S5: 5, D5: 10, T5: 15 };
+        evidence.visits.push({
+            id, sessionId: 'x', playerId: 'p', set: 1, leg, detail: 'darts', dartsThrown: 3,
+            scoreBefore: before, scoreAfter: after, visitPoints: before - after,
+            outcome: after === 0 ? 'checkout' : 'scored'
+        });
+        labels.forEach((label, index) => evidence.darts.push({
+            sessionId: 'x', visitId: id, playerId: 'p', source: 'recorded',
+            position: index + 1, label, points: points[label]
+        }));
+    };
+    addVisit('a', 1, 501, 321, ['T20', 'T20', 'T20']);
+    addVisit('b', 1, 321, 141, ['T20', 'T20', 'T20']);
+    addVisit('c', 1, 141, 0, ['T20', 'T19', 'D12']);
+    addVisit('d', 2, 170, 0, ['T20', 'T20', 'DBull']);
+    addVisit('e', 3, 501, 471, ['S5', 'D5', 'T5']);
+    evidence.visits.push({ id: 'half-it-dart', sessionId: 't', playerId: 'p', detail: 'partial' });
+    evidence.darts.push({ sessionId: 't', visitId: 'half-it-dart', playerId: 'p',
+        source: 'recorded', number: 25, multiplier: 2, points: 50 });
+    evidence.visits.push({ id: 'manual', sessionId: 'x', playerId: 'p', set: 1, leg: 4,
+        detail: 'visit', dartsThrown: 3, scoreBefore: 170, scoreAfter: 0,
+        outcome: 'checkout', visitPoints: 170, darts: [] });
+    evidence.events.push(
+        { sessionId: 't', type: 'dart.thrown', payload: { playerId: 'p', actionId: '1', label: 'DBull' } },
+        { sessionId: 't', type: 'dart.thrown', payload: { playerId: 'p', actionId: '2', label: 'DBull' } },
+        { sessionId: 't', type: 'dart.corrected', payload: { action: 'undo', actionId: '2' } }
+    );
+    let metrics = cosmeticMetrics('p', evidence);
+    assert.equal(metrics.nineDarters, 1);
+    assert.equal(metrics.verified170, 1);
+    assert.equal(metrics.shanghais, 1);
+    assert.equal(metrics.cosmeticMaximums, 2);
+    assert.equal(metrics.bullseyes, 3);
+    assert.equal(metrics.triple20s, 9);
+    assert.equal(metrics.legs501, 3);
+    assert.equal(metrics.matchWins, 1);
+    assert.equal(cosmeticMetrics('other', evidence).nineDarters, 0);
+
+    evidence.darts.find(dart => dart.visitId === 'c' && dart.position === 3).source = 'inferred';
+    evidence.visits.find(visit => visit.id === 'e').voided = true;
+    metrics = cosmeticMetrics('p', evidence);
+    assert.equal(metrics.nineDarters, 0);
+    assert.equal(metrics.shanghais, 0);
+    evidence.darts.find(dart => dart.visitId === 'd' && dart.position === 3).label = 'Bull';
+    assert.equal(cosmeticMetrics('p', evidence).verified170, 0);
+});
+
+test('cosmetic training streak counts only completed training days', () => {
+    const { cosmeticMetrics } = createHarness();
+    const evidence = { sessions: [], participants: [], visits: [], darts: [], results: [], events: [] };
+    for (let day = 1; day <= 11; day++) {
+        const id = String(day);
+        evidence.sessions.push({ id, status: 'completed', gameMode: day === 5 ? 'x01' : 'pro-practice',
+            completedAt: `2025-02-${String(day).padStart(2, '0')}T12:00:00` });
+        evidence.participants.push({ sessionId: id, playerId: 'p' });
+    }
+    const now = new Date('2025-02-11T12:00:00');
+    assert.equal(cosmeticMetrics('p', evidence, now).trainingStreak, 6);
+    assert.equal(cosmeticMetrics('p', evidence, now).trainingStreakCurrent, 6);
+    assert.equal(cosmeticMetrics('p', evidence, new Date('2025-02-13T12:00:00')).trainingStreakCurrent, 0);
+    evidence.sessions[4].gameMode = 'checkout-trainer';
+    assert.equal(cosmeticMetrics('p', evidence).trainingStreak, 11);
+    evidence.sessions[4].status = 'abandoned';
+    assert.equal(cosmeticMetrics('p', evidence).trainingStreak, 6);
+});
+
+test('bullseye and T20 progress counts recorded throws rather than guessed totals', () => {
+    const { cosmeticMetrics } = createHarness();
+    const evidence = {
+        sessions: [{ id: 's', status: 'completed', gameMode: 'pro-practice',
+            completedAt: '2025-02-01T12:00:00' }],
+        participants: [{ sessionId: 's', playerId: 'p' }],
+        visits: [{ id: 'manual', sessionId: 's', playerId: 'p', visitPoints: 180, detail: 'visit' }],
+        darts: [], results: [], events: []
+    };
+    for (let index = 0; index < 49; index++) {
+        evidence.events.push({ sessionId: 's', type: 'dart.thrown',
+            payload: { playerId: 'p', actionId: `b${index}`, label: 'DBull' } });
+    }
+    for (let index = 0; index < 249; index++) {
+        evidence.events.push({ sessionId: 's', type: 'dart.thrown',
+            payload: { playerId: 'p', actionId: `t${index}`, label: 'T20' } });
+    }
+    evidence.events.push({ sessionId: 's', type: 'dart.thrown',
+        payload: { playerId: 'p', actionId: 'outer', label: 'Bull' } });
+    let metrics = cosmeticMetrics('p', evidence);
+    assert.equal(metrics.bullseyes, 49);
+    assert.equal(metrics.triple20s, 249);
+    evidence.events.push(
+        { sessionId: 's', type: 'dart.thrown', payload: { playerId: 'p', actionId: 'b50', label: 'DBull' } },
+        { sessionId: 's', type: 'dart.thrown', payload: { playerId: 'p', actionId: 't250', label: 'T20' } }
+    );
+    metrics = cosmeticMetrics('p', evidence);
+    assert.equal(metrics.bullseyes, 50);
+    assert.equal(metrics.triple20s, 250);
+});
+
+test('cosmetic thresholds count completed sessions, 501 legs and match wins', () => {
+    const { cosmeticMetrics } = createHarness();
+    const evidence = { sessions: [], participants: [], visits: [], darts: [], results: [], events: [] };
+    for (let index = 0; index < 100; index++) {
+        const id = `game-${index}`;
+        evidence.sessions.push({ id, status: 'completed', gameMode: 'x01',
+            metadata: { startingScore: index < 10 ? 501 : 301 } });
+        evidence.participants.push({ sessionId: id, playerId: 'p' });
+        evidence.visits.push({ id: `visit-${index}`, sessionId: id, playerId: 'p',
+            detail: 'visit', visitPoints: 40, scoreBefore: 40, scoreAfter: 0, outcome: 'checkout' });
+        evidence.results.push({ sessionId: id, playerId: 'p', won: index < 25 });
+    }
+    for (let index = 0; index < 50; index++) {
+        const id = `training-${index}`;
+        evidence.sessions.push({ id, status: 'completed', gameMode: 'pro-practice',
+            completedAt: new Date(2025, 0, index + 1, 12).toISOString() });
+        evidence.participants.push({ sessionId: id, playerId: 'p' });
+    }
+    let metrics = cosmeticMetrics('p', evidence);
+    assert.equal(metrics.legs501, 10);
+    assert.equal(metrics.cosmeticCheckouts, 100);
+    assert.equal(metrics.matchWins, 25);
+    assert.equal(metrics.cosmeticTrainingSessions, 50);
+    evidence.sessions.find(session => session.id === 'game-0').status = 'abandoned';
+    evidence.sessions.find(session => session.id === 'training-0').status = 'abandoned';
+    metrics = cosmeticMetrics('p', evidence);
+    assert.equal(metrics.legs501, 9);
+    assert.equal(metrics.cosmeticCheckouts, 99);
+    assert.equal(metrics.matchWins, 24);
+    assert.equal(metrics.cosmeticTrainingSessions, 49);
+});
+
+test('historical cosmetic achievements backfill without XP and corrections use real dart detail', async () => {
+    const { Database, Domain, EventBus, Gamification, Backup, indexedDB } = createHarness();
+    const store = await Database.Store.open({ indexedDB, storage: memoryStorage() });
+    const events = new EventBus(store);
+    const player = await store.createPlayer('Historisch');
+    const other = await store.createPlayer('Andere speler');
+    const { session } = await store.startSession('x01', { startingScore: 501 }, [player, other]);
+    const record = async (id, leg, before, after, darts) => store.recordVisit({
+        id, sessionId: session.id, playerId: player.id, game: 'x01', set: 1, leg,
+        detail: darts.length ? 'darts' : 'visit', dartsThrown: 3,
+        scoreBefore: before, scoreAfter: after, outcome: after ? 'scored' : 'checkout',
+        visitPoints: before - after, darts
+    });
+    const dart = (label, points) => ({ label, points });
+    await record('v1', 1, 501, 321, [dart('T20', 60), dart('T20', 60), dart('T20', 60)]);
+    await record('v2', 1, 321, 141, [dart('T20', 60), dart('T20', 60), dart('T20', 60)]);
+    await record('v3', 1, 141, 0, [dart('T20', 60), dart('T19', 57), dart('D12', 24)]);
+    await record('manual', 2, 170, 0, []);
+    await store.finishSession(session.id, 'completed', [{ playerId: player.id, won: true }]);
+    const gamification = new Gamification(store, events);
+    const migrations = await Promise.all([
+        gamification.backfillCosmeticAchievements(player.id),
+        gamification.backfillCosmeticAchievements(player.id)
+    ]);
+    assert.equal(migrations.filter(Boolean).length, 1);
+    await gamification.init();
+    const achievement = async id => (await store.list('achievementProgress')).find(row =>
+        row.playerId === player.id && row.achievementId === id);
+    assert.ok((await achievement('nineDarters-1')).unlockedAt);
+    assert.ok((await achievement('cosmeticMaximums-1')).unlockedAt);
+    assert.equal((await achievement('verified170-1')).unlockedAt, null);
+    assert.equal((await store.get('playerProgress', player.id)).totalXp, 0);
+    assert.equal((await store.list('xpTransactions')).length, 0);
+    assert.equal((await store.list('achievementProgress'))
+        .find(row => row.playerId === other.id && row.achievementId === 'nineDarters-1').progress, 0);
+    assert.equal(await gamification.backfillCosmeticAchievements(player.id), false);
+    const original = await store.get('visits', 'manual');
+    await new Promise(resolve => setTimeout(resolve, 5));
+    const correction = await store.correctVisit({ ...original, detail: 'darts', darts: [
+        dart('T20', 60), dart('T20', 60), dart('DBull', 50)
+    ] });
+    const recovered = new Gamification(store, new EventBus(store));
+    await recovered.init();
+    assert.ok((await achievement('verified170-1')).unlockedAt);
+    assert.ok(await store.get('processedGamificationEvents', correction.eventId));
+    const reverted = await store.correctVisit({ ...original, darts: [] });
+    await events.dispatchPersisted(reverted);
+    assert.ok((await achievement('verified170-1')).unlockedAt);
+    assert.equal((await achievement('verified170-1')).progress, 0);
+    assert.equal(Backup.validate(await store.exportData()).version, 2);
+    assert.ok(Domain.EVENT_TYPES.includes('achievement.unlocked'));
+    store.close();
+});
 
 function memoryStorage() {
     return {

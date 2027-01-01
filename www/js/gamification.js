@@ -23,18 +23,21 @@ class DartLabGamification {
         this.subscribeSafely('visit.corrected', event => this.handleCorrection(event));
         this.subscribeSafely('dart.corrected', event => this.handleCorrection(event));
 
-        const [domainEvents, sessions] = await Promise.all([
+        const [domainEvents, sessions, gameSessions] = await Promise.all([
             this.store.list('events'),
-            this.store.list('gamificationSessions')
+            this.store.list('gamificationSessions'),
+            this.store.list('gameSessions')
         ]);
         const sessionIdsWithProgress = new Set(sessions.map(record => record.sessionId));
+        const completedSessionIds = new Set(gameSessions.filter(session => session.status === 'completed')
+            .map(session => session.id));
         const pendingEvents = domainEvents.filter(event => {
             if (event.occurredAt <= launchMarker.value) return false;
             if (['game.completed', 'training.completed'].includes(event.type)) {
                 return event.payload.status === 'completed';
             }
             return ['visit.corrected', 'dart.corrected'].includes(event.type) &&
-                sessionIdsWithProgress.has(event.sessionId);
+                (sessionIdsWithProgress.has(event.sessionId) || completedSessionIds.has(event.sessionId));
         }).sort((left, right) => left.occurredAt.localeCompare(right.occurredAt));
         for (const event of pendingEvents) {
             if (await this.store.get('processedGamificationEvents', event.eventId)) continue;
@@ -44,6 +47,13 @@ class DartLabGamification {
                 } else {
                     await this.handleCorrection(event);
                 }
+            } catch (error) {
+                this.reportProgressError(error);
+            }
+        }
+        for (const player of players) {
+            try {
+                await this.backfillCosmeticAchievements(player.id);
             } catch (error) {
                 this.reportProgressError(error);
             }
@@ -95,6 +105,44 @@ class DartLabGamification {
         }
         await this.ensureMissionAssignments(player, progress);
         return progress;
+    }
+
+    async cosmeticEvidence() {
+        const [sessions, participants, visits, darts, results, events] = await Promise.all([
+            this.store.list('gameSessions'), this.store.list('gameParticipants'),
+            this.store.list('visits'), this.store.list('dartThrows'),
+            this.store.list('gameResults'), this.store.list('events')
+        ]);
+        return { sessions, participants, visits, darts, results, events };
+    }
+
+    async cosmeticMetrics(playerId) {
+        return cosmeticMetrics(playerId, await this.cosmeticEvidence());
+    }
+
+    async backfillCosmeticAchievements(playerId) {
+        const marker = `cosmetic-achievements-v1:${playerId}`;
+        if (await this.store.get('processedGamificationEvents', marker)) return false;
+        const player = await this.store.get('players', playerId);
+        if (!player || player.kind === 'ai') return false;
+        const state = await this.ensurePlayer(player);
+        const evidence = await this.cosmeticEvidence();
+        const summaries = evidence.sessions.filter(session => session.status === 'completed' &&
+            evidence.participants.some(participant => participant.sessionId === session.id &&
+                participant.playerId === playerId && participant.role !== 'ai'));
+        const event = {
+            eventId: marker,
+            sessionId: summaries.length ? summaries[summaries.length - 1].id : marker,
+            occurredAt: new Date().toISOString()
+        };
+        const records = createRecordBatch();
+        const saved = (await this.store.list('achievementProgress')).filter(row => row.playerId === playerId);
+        evaluateAchievements(playerId, cosmeticMetrics(playerId, evidence), saved, event, records, state, {
+            ...this.config, ACHIEVEMENTS: this.config.ACHIEVEMENTS.filter(definition => definition.cosmetic)
+        });
+        const committed = await this.store.commitGamificationEvent(marker, records.collections, records.deleteIds);
+        if (committed) await this.flushOutbox();
+        return committed;
     }
 
     async ensureMissionAssignments(player, progress) {
@@ -178,13 +226,14 @@ class DartLabGamification {
         const session = await this.store.get('gameSessions', event.sessionId);
         if (!session || session.status !== 'completed') return false;
 
-        const [participants, allVisits, allDarts, allResults, allEvents, allSessions] = await Promise.all([
+        const [participants, allVisits, allDarts, allResults, allEvents, allSessions, gameSessions] = await Promise.all([
             this.store.list('gameParticipants'),
             this.store.list('visits'),
             this.store.list('dartThrows'),
             this.store.list('gameResults'),
             this.store.list('events'),
-            this.store.list('gamificationSessions')
+            this.store.list('gamificationSessions'),
+            this.store.list('gameSessions')
         ]);
         const sessionPlayers = participants.filter(participant =>
             participant.sessionId === event.sessionId && participant.playerId &&
@@ -274,6 +323,10 @@ class DartLabGamification {
                 allMissions.filter(mission => mission.completedAt),
                 state
             );
+            Object.assign(metrics, cosmeticMetrics(playerId, {
+                sessions: gameSessions, participants, visits: allVisits, darts: allDarts,
+                results: allResults, events: allEvents
+            }));
             evaluateAchievements(
                 playerId, metrics, playerProgress, event, records, state, this.config
             );
@@ -324,13 +377,18 @@ class DartLabGamification {
         if (!session || session.status !== 'completed') return false;
         const allSessionRecords = await this.store.list('gamificationSessions');
         const affected = allSessionRecords.filter(record => record.sessionId === event.sessionId);
-        if (!affected.length) return false;
-        const [allVisits, allDarts, allResults, allEvents] = await Promise.all([
+        const [allVisits, allDarts, allResults, allEvents, gameSessions, participants] = await Promise.all([
             this.store.list('visits'),
             this.store.list('dartThrows'),
             this.store.list('gameResults'),
-            this.store.list('events')
+            this.store.list('events'),
+            this.store.list('gameSessions'),
+            this.store.list('gameParticipants')
         ]);
+        const evidence = {
+            sessions: gameSessions, participants, visits: allVisits, darts: allDarts,
+            results: allResults, events: allEvents
+        };
         const records = createRecordBatch();
         const notifications = [];
         for (const oldSummary of affected) {
@@ -389,6 +447,7 @@ class DartLabGamification {
             const oldAchievements = (await this.store.list('achievementProgress'))
                 .filter(progress => progress.playerId === player.id);
             const metrics = summarizeMetrics(summaries, mergedMissions.filter(mission => mission.completedAt), state);
+            Object.assign(metrics, cosmeticMetrics(player.id, evidence));
             evaluateAchievements(
                 player.id, metrics, oldAchievements, event, records, state, this.config
             );
@@ -416,6 +475,21 @@ class DartLabGamification {
                 notifications.push(makeNotification(event, player.id, player.displayName, earnedXp, records));
             }
         }
+        const affectedIds = new Set(affected.map(summary => summary.playerId));
+        const historicalPlayers = new Set(participants.filter(participant =>
+            participant.sessionId === event.sessionId && participant.playerId &&
+            participant.role !== 'ai' && !affectedIds.has(participant.playerId))
+            .map(participant => participant.playerId));
+        for (const playerId of historicalPlayers) {
+            const player = await this.store.get('players', playerId);
+            if (!player || player.kind === 'ai') continue;
+            const state = await this.ensurePlayer(player);
+            const saved = (await this.store.list('achievementProgress')).filter(row => row.playerId === playerId);
+            evaluateAchievements(playerId, cosmeticMetrics(playerId, evidence), saved, event, records, state, {
+                ...this.config, ACHIEVEMENTS: this.config.ACHIEVEMENTS.filter(definition => definition.cosmetic)
+            });
+        }
+        if (!affected.length && !historicalPlayers.size) return false;
         records.collections.gamificationNotifications.push(...notifications);
         const committed = await this.store.commitGamificationEvent(event.eventId, records.collections, records.deleteIds);
         if (!committed) return false;
@@ -829,11 +903,158 @@ function recordedActionDarts(sessionId, playerId, events) {
         .map(event => {
             const label = event.payload.label;
             return {
+                label,
                 type: typeof label !== 'string' || !label ? 'unknown' :
                     label === 'DBull' || label.startsWith('D') ? 'double' :
                     label.startsWith('T') ? 'triple' : 'other'
             };
         });
+}
+
+function cosmeticDart(dart) {
+    let number;
+    let multiplier;
+    if (dart.label === 'DBull') {
+        number = 25;
+        multiplier = 2;
+    } else if (dart.label === 'Bull') {
+        number = 25;
+        multiplier = 1;
+    } else if (dart.label === 'Miss') {
+        number = 0;
+        multiplier = 1;
+    } else if (typeof dart.label === 'string') {
+        const match = /^([SDT])([1-9]|1[0-9]|20)$/.exec(dart.label);
+        if (!match) return null;
+        number = Number(match[2]);
+        multiplier = { S: 1, D: 2, T: 3 }[match[1]];
+    } else if (dart.segment === 'doubleBull') {
+        number = 25;
+        multiplier = 2;
+    } else if (dart.number === 25 && [1, 2].includes(dart.multiplier)) {
+        number = 25;
+        multiplier = dart.multiplier;
+    } else if (Number.isInteger(dart.number) && dart.number >= 1 && dart.number <= 20) {
+        number = dart.number;
+        multiplier = dart.multiplier || { single: 1, double: 2, triple: 3 }[dart.segment];
+        if (![1, 2, 3].includes(multiplier)) return null;
+    } else {
+        return null;
+    }
+    const points = number * multiplier;
+    if (dart.points != null && dart.points !== points) return null;
+    return { number, multiplier, points };
+}
+
+function completeVisitDarts(visit, dartRows) {
+    if (visit.detail !== 'darts' || visit.dartsThrown !== 3 || dartRows.length !== 3) return null;
+    const sorted = dartRows.slice().sort((a, b) => a.position - b.position);
+    if (sorted.some((dart, index) => dart.position !== index + 1)) return null;
+    const darts = sorted.map(cosmeticDart);
+    return darts.every(Boolean) ? darts : null;
+}
+
+function validX01Visit(visit, darts, finish) {
+    if (!darts || !Number.isInteger(visit.scoreBefore) || visit.scoreBefore < 2) return false;
+    let remaining = visit.scoreBefore;
+    for (let index = 0; index < darts.length; index++) {
+        const dart = darts[index];
+        remaining -= dart.points;
+        if (remaining < 0 || remaining === 1 ||
+            (remaining === 0 && (index !== darts.length - 1 || dart.multiplier !== 2))) return false;
+    }
+    return visit.visitPoints === darts.reduce((sum, dart) => sum + dart.points, 0) &&
+        visit.scoreAfter === remaining &&
+        (finish ? remaining === 0 && visit.outcome === 'checkout' :
+            remaining >= 2 && visit.outcome === 'scored');
+}
+
+function cosmeticMetrics(playerId, evidence, now = new Date()) {
+    const participantSessions = new Set(evidence.participants.filter(item =>
+        item.playerId === playerId && item.role !== 'ai').map(item => item.sessionId));
+    const sessions = evidence.sessions.filter(session =>
+        session.status === 'completed' && participantSessions.has(session.id));
+    const sessionIds = new Set(sessions.map(session => session.id));
+    const visitsBySession = new Map();
+    const dartsByVisit = new Map();
+    const eventsBySession = new Map();
+    const append = (map, key, value) => {
+        if (!map.has(key)) map.set(key, []);
+        map.get(key).push(value);
+    };
+    evidence.visits.filter(visit => sessionIds.has(visit.sessionId) &&
+        visit.playerId === playerId && visit.outcome !== 'undone' && !visit.voided)
+        .forEach(visit => append(visitsBySession, visit.sessionId, visit));
+    evidence.darts.filter(dart => sessionIds.has(dart.sessionId) &&
+        dart.playerId === playerId && dart.source === 'recorded')
+        .forEach(dart => append(dartsByVisit, dart.visitId, dart));
+    evidence.events.filter(event => sessionIds.has(event.sessionId))
+        .forEach(event => append(eventsBySession, event.sessionId, event));
+    const winningSessions = new Set(evidence.results.filter(result =>
+        result.playerId === playerId && result.won === true).map(result => result.sessionId));
+    const metrics = {
+        cosmeticMaximums: 0, bullseyes: 0, legs501: 0, triple20s: 0,
+        verified170: 0, nineDarters: 0, cosmeticCheckouts: 0, matchWins: 0,
+        cosmeticTrainingSessions: 0, trainingStreak: 0, trainingStreakCurrent: 0, shanghais: 0
+    };
+    const trainingDates = new Set();
+    sessions.forEach(session => {
+        const visits = visitsBySession.get(session.id) || [];
+        if (winningSessions.has(session.id)) metrics.matchWins++;
+        if (['pro-practice', 'checkout-trainer'].includes(session.gameMode)) {
+            metrics.cosmeticTrainingSessions++;
+            const date = new Date(session.completedAt);
+            if (Number.isFinite(date.getTime())) trainingDates.add(localDateKey(date));
+        }
+        const actions = recordedActionDarts(session.id, playerId, eventsBySession.get(session.id) || []);
+        const individualDarts = [
+            ...visits.flatMap(visit => dartsByVisit.get(visit.id) || []),
+            ...actions
+        ].map(cosmeticDart).filter(Boolean);
+        metrics.bullseyes += individualDarts.filter(dart => dart.number === 25 && dart.multiplier === 2).length;
+        metrics.triple20s += individualDarts.filter(dart => dart.number === 20 && dart.multiplier === 3).length;
+        const legs = new Map();
+        visits.forEach(visit => {
+            if (visit.scoreSource !== 'unknown' && visit.visitPoints === 180) metrics.cosmeticMaximums++;
+            const darts = completeVisitDarts(visit, dartsByVisit.get(visit.id) || []);
+            if (darts && darts[0].number >= 1 && darts[0].number <= 20 &&
+                darts.every(dart => dart.number === darts[0].number) &&
+                new Set(darts.map(dart => dart.multiplier)).size === 3) metrics.shanghais++;
+            if (session.gameMode !== 'x01') return;
+            if (visit.outcome === 'checkout' && visit.scoreAfter === 0 &&
+                Number.isInteger(visit.scoreBefore) && visit.scoreBefore >= 2 &&
+                visit.scoreBefore <= 170 && visit.visitPoints === visit.scoreBefore) {
+                metrics.cosmeticCheckouts++;
+                if (session.metadata && session.metadata.startingScore === 501) metrics.legs501++;
+            }
+            if (visit.scoreBefore === 170 && validX01Visit(visit, darts, true)) metrics.verified170++;
+            if (Number.isInteger(visit.set) && Number.isInteger(visit.leg)) {
+                append(legs, `${visit.set}:${visit.leg}`, { visit, darts });
+            }
+        });
+        if (session.gameMode === 'x01' && session.metadata && session.metadata.startingScore === 501) {
+            legs.forEach(leg => {
+                if (leg.length !== 3) return;
+                leg.sort((a, b) => b.visit.scoreBefore - a.visit.scoreBefore);
+                if (leg[0].visit.scoreBefore !== 501 ||
+                    !leg.every((entry, index) => validX01Visit(entry.visit, entry.darts, index === 2)) ||
+                    leg[0].visit.scoreAfter !== leg[1].visit.scoreBefore ||
+                    leg[1].visit.scoreAfter !== leg[2].visit.scoreBefore) return;
+                metrics.nineDarters++;
+            });
+        }
+    });
+    let previous = null;
+    let streak = 0;
+    [...trainingDates].sort().forEach(date => {
+        streak = previous && dateDifferenceInDays(previous, date) === 1 ? streak + 1 : 1;
+        metrics.trainingStreak = Math.max(metrics.trainingStreak, streak);
+        previous = date;
+    });
+    if (previous && [0, 1].includes(dateDifferenceInDays(previous, localDateKey(now)))) {
+        metrics.trainingStreakCurrent = streak;
+    }
+    return metrics;
 }
 
 function projectRecords(summaries) {
@@ -1066,6 +1287,7 @@ function evaluateAchievements(playerId, metrics, savedProgress, event, records, 
             awardXp(records, event, playerId, state, definition.xpReward,
                 `achievement-${definition.id}`, 'achievement');
             addProgressEvent(records, event, playerId, 'achievement.unlocked', {
+                playerId,
                 achievementId: definition.id,
                 name: definition.name,
                 xpReward: definition.xpReward

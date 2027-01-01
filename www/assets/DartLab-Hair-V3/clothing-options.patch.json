@@ -1,0 +1,108 @@
+{
+  "jersey": [
+    {
+      "id": "imperial",
+      "label": "Imperial Gold",
+      "color": "#14171d"
+    },
+    {
+      "id": "obsidian",
+      "label": "Obsidian Carbon",
+      "color": "#151820"
+    },
+    {
+      "id": "aurora",
+      "label": "Aurora",
+      "color": "#101e42"
+    },
+    {
+      "id": "neon-pulse",
+      "label": "Neon Pulse",
+      "color": "#21162f"
+    },
+    {
+      "id": "redline",
+      "label": "Redline",
+      "color": "#1a1b22"
+    },
+    {
+      "id": "glacier",
+      "label": "Glacier",
+      "color": "#e5edf5"
+    },
+    {
+      "id": "royal",
+      "label": "Royal Purple",
+      "color": "#292045"
+    },
+    {
+      "id": "emerald-circuit",
+      "label": "Emerald Circuit",
+      "color": "#112923"
+    },
+    {
+      "id": "midnight-galaxy",
+      "label": "Midnight Galaxy",
+      "color": "#131b39"
+    },
+    {
+      "id": "monarch",
+      "label": "Monarch",
+      "color": "#f0eade"
+    },
+    {
+      "id": "sakura",
+      "label": "Sakura",
+      "color": "#252333"
+    },
+    {
+      "id": "prism",
+      "label": "Prism",
+      "color": "#1c2231"
+    }
+  ],
+  "trousers": [
+    {
+      "id": "champion-black",
+      "label": "Champion Tailored",
+      "color": "#222831"
+    },
+    {
+      "id": "storm-slate",
+      "label": "Storm Slate",
+      "color": "#506174"
+    },
+    {
+      "id": "ivory-tailored",
+      "label": "Ivory Tailored",
+      "color": "#ded9cf"
+    },
+    {
+      "id": "burgundy-tailored",
+      "label": "Burgundy Tailored",
+      "color": "#4c2332"
+    }
+  ],
+  "shoes": [
+    {
+      "id": "gold-edition",
+      "label": "Gold Edition",
+      "color": "#20242a"
+    },
+    {
+      "id": "ice-runner",
+      "label": "Ice Runner",
+      "color": "#dce9ef"
+    },
+    {
+      "id": "crimson-pro",
+      "label": "Crimson Pro",
+      "color": "#a92c3f"
+    },
+    {
+      "id": "midnight-pro",
+      "label": "Midnight Pro",
+      "color": "#202a42"
+    }
+  ]
+}

@@ -74,6 +74,23 @@ const DartLabGamificationConfig = (() => {
     addSeries('recordsImproved', 'Persoonlijk record', count => `Verbeter ${count} persoonlijk(e) record(s).`, [1, 10], 'records', '📈');
     addSeries('highestCheckout', 'Grote finish', score => `Checkout vanaf ${score} of hoger.`, [100, 140, 170], 'x01', '🧮', { hidden: true });
 
+    [
+        ['cosmeticMaximums', 1, '180 Club', 'Gooi je eerste 180.', 'scoring', '💯', 'rare'],
+        ['bullseyes', 50, 'Bullseye Classic', 'Raak 50 keer de bullseye met geregistreerde pijlen.', 'accuracy', '🎯', 'rare'],
+        ['legs501', 10, '501 Club', 'Win 10 legs van 501.', 'x01', '🏆', 'common'],
+        ['triple20s', 250, 'Triple Twenty', 'Raak 250 keer de T20 met geregistreerde pijlen.', 'accuracy', '🎯', 'rare'],
+        ['verified170', 1, 'Big Fish 170', 'Gooi een 170-checkout met drie geregistreerde pijlen.', 'x01', '🐟', 'legendary'],
+        ['nineDarters', 1, 'Nine Darter', 'Gooi een geldige 9-darter met geregistreerde pijlen.', 'x01', '🎯', 'legendary'],
+        ['cosmeticCheckouts', 100, 'Double Out', 'Voltooi 100 double-out checkouts.', 'x01', '🚪', 'epic'],
+        ['matchWins', 25, 'Game Shot', 'Win 25 wedstrijden.', 'games', '🏆', 'epic'],
+        ['cosmeticTrainingSessions', 50, 'Flight School', 'Voltooi 50 trainingssessies.', 'training', '🧠', 'rare'],
+        ['trainingStreak', 10, 'Oche Club', 'Train op 10 opeenvolgende dagen.', 'streaks', '📅', 'rare'],
+        ['shanghais', 1, 'Shanghai', 'Raak single, double en triple van hetzelfde nummer in één geregistreerde beurt.', 'accuracy', '🎯', 'epic']
+    ].forEach(([metric, target, name, description, category, icon, rarity]) => ACHIEVEMENTS.push(Object.freeze({
+        id: `${metric}-${target}`, metric, target, name, description, category, icon,
+        rarity, xpReward: 0, hidden: false, cosmetic: true
+    })));
+
     const DAILY_MISSIONS = Object.freeze([
         mission('daily-session', 'Aan de slag', 'Voltooi een spel naar keuze.', 'complete_sessions', 1, 15),
         mission('daily-practice', 'Trainingsmoment', 'Voltooi een trainingssessie.', 'complete_training', 1, 15),

@@ -95,9 +95,18 @@ once against the correction event.
 
 The database upgrade creates the new stores without rewriting existing
 sessions. On first enable, DartLab records a rollout timestamp and processes
-only completed sessions from that point forward. Existing history does not
-receive retroactive XP, achievements, or streaks; this avoids treating
-incomplete legacy sessions or unknown input details as validated results.
+only completed sessions from that point forward for ordinary progression. It
+does not award retroactive XP or ordinary achievements.
+
+Career shirt achievements are an exception: their zero-XP progress is
+reconstructed from completed, player-linked sessions, including earlier
+history, and existing corresponding achievements remain eligible. Only
+recorded individual darts count for bullseyes, T20, Shanghai, a verified
+170 checkout, and a nine-dart 501 leg. A nine-darter must have three complete
+visits, a continuous 501-to-zero score and a double finish. The Oche Club
+streak uses completed Practice Like a Pro and Checkout Trainer sessions on
+consecutive local dates, not the general activity streak. Corrections can
+change locked progress; already unlocked achievements remain permanent.
 
 Backup exports use version 2 and include all progression collections. A
 version 1 backup is accepted and upgraded in memory with empty Phase 2

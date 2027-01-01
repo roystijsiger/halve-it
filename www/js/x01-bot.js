@@ -19,6 +19,7 @@
             !['tripleAccuracy', 'singleAccuracy', 'doubleAccuracy', 'consistency', 'variance']
                 .every(key => Number.isFinite(config[key]) && config[key] >= 0 && config[key] <= 1) ||
             config.tripleAccuracy + config.singleAccuracy > 1 ||
+            (config.throwModel !== undefined && config.throwModel !== 'adjacent-triples-v1') ||
             !Array.isArray(config.preferredDoubles) || config.preferredDoubles.some(label => {
                 const dart = checkout.getDart(label);
                 return !dart || !dart.isDouble;
@@ -83,6 +84,14 @@
         if (roll < accuracy) return target;
         if (target.segment === 'triple' && roll < Math.min(1, accuracy + config.singleAccuracy)) {
             return checkout.getDart(`S${target.number}`);
+        }
+        if (target.segment === 'triple' && config.throwModel === 'adjacent-triples-v1') {
+            const remainder = (roll - accuracy - config.singleAccuracy) /
+                (1 - accuracy - config.singleAccuracy);
+            if (remainder >= 0.96) return checkout.getDart('Miss');
+            const index = board.indexOf(target.number);
+            const neighbor = board[(index + (random() < 0.5 ? 1 : 19)) % 20];
+            return checkout.getDart(`${remainder < 0.12 ? 'T' : 'S'}${neighbor}`);
         }
         if (target.segment === 'doubleBull' || target.segment === 'bull') {
             return roll < accuracy + (1 - accuracy) * 0.5 ? checkout.getDart('Bull') : checkout.getDart('Miss');

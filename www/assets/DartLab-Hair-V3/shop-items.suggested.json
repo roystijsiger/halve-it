@@ -1,0 +1,242 @@
+[
+  {
+    "id": "trousers:olive-cargo",
+    "slot": "trousers",
+    "assetId": "olive-cargo",
+    "label": "Olive Cargo",
+    "rarity": "rare",
+    "suggestedCareerPrice": 2400,
+    "currency": "career_money",
+    "statBonuses": false
+  },
+  {
+    "id": "trousers:black-techwear",
+    "slot": "trousers",
+    "assetId": "black-techwear",
+    "label": "Black Techwear",
+    "rarity": "epic",
+    "suggestedCareerPrice": 3800,
+    "currency": "career_money",
+    "statBonuses": false
+  },
+  {
+    "id": "trousers:indigo-denim",
+    "slot": "trousers",
+    "assetId": "indigo-denim",
+    "label": "Indigo Denim",
+    "rarity": "rare",
+    "suggestedCareerPrice": 1800,
+    "currency": "career_money",
+    "statBonuses": false
+  },
+  {
+    "id": "trousers:washed-denim",
+    "slot": "trousers",
+    "assetId": "washed-denim",
+    "label": "Washed Black Denim",
+    "rarity": "rare",
+    "suggestedCareerPrice": 2200,
+    "currency": "career_money",
+    "statBonuses": false
+  },
+  {
+    "id": "trousers:sand-utility",
+    "slot": "trousers",
+    "assetId": "sand-utility",
+    "label": "Sand Utility",
+    "rarity": "rare",
+    "suggestedCareerPrice": 2300,
+    "currency": "career_money",
+    "statBonuses": false
+  },
+  {
+    "id": "trousers:carbon-jogger",
+    "slot": "trousers",
+    "assetId": "carbon-jogger",
+    "label": "Carbon Jogger",
+    "rarity": "rare",
+    "suggestedCareerPrice": 2000,
+    "currency": "career_money",
+    "statBonuses": false
+  },
+  {
+    "id": "trousers:violet-track",
+    "slot": "trousers",
+    "assetId": "violet-track",
+    "label": "Violet Track",
+    "rarity": "epic",
+    "suggestedCareerPrice": 3300,
+    "currency": "career_money",
+    "statBonuses": false
+  },
+  {
+    "id": "trousers:neon-racer",
+    "slot": "trousers",
+    "assetId": "neon-racer",
+    "label": "Neon Racer",
+    "rarity": "epic",
+    "suggestedCareerPrice": 3500,
+    "currency": "career_money",
+    "statBonuses": false
+  },
+  {
+    "id": "trousers:chalk-tailored",
+    "slot": "trousers",
+    "assetId": "chalk-tailored",
+    "label": "Chalk Tailored",
+    "rarity": "epic",
+    "suggestedCareerPrice": 2800,
+    "currency": "career_money",
+    "statBonuses": false
+  },
+  {
+    "id": "trousers:heritage-check",
+    "slot": "trousers",
+    "assetId": "heritage-check",
+    "label": "Heritage Check",
+    "rarity": "epic",
+    "suggestedCareerPrice": 3200,
+    "currency": "career_money",
+    "statBonuses": false
+  },
+  {
+    "id": "trousers:royal-tux",
+    "slot": "trousers",
+    "assetId": "royal-tux",
+    "label": "Royal Tux",
+    "rarity": "legendary",
+    "suggestedCareerPrice": 5500,
+    "currency": "career_money",
+    "statBonuses": false
+  },
+  {
+    "id": "trousers:crimson-track",
+    "slot": "trousers",
+    "assetId": "crimson-track",
+    "label": "Crimson Track",
+    "rarity": "epic",
+    "suggestedCareerPrice": 3000,
+    "currency": "career_money",
+    "statBonuses": false
+  },
+  {
+    "id": "shoes:retro-court",
+    "slot": "shoes",
+    "assetId": "retro-court",
+    "label": "Retro Court",
+    "rarity": "rare",
+    "suggestedCareerPrice": 2400,
+    "currency": "career_money",
+    "statBonuses": false
+  },
+  {
+    "id": "shoes:shadow-hightop",
+    "slot": "shoes",
+    "assetId": "shadow-hightop",
+    "label": "Shadow High",
+    "rarity": "epic",
+    "suggestedCareerPrice": 4200,
+    "currency": "career_money",
+    "statBonuses": false
+  },
+  {
+    "id": "shoes:volt-chunky",
+    "slot": "shoes",
+    "assetId": "volt-chunky",
+    "label": "Volt Chunky",
+    "rarity": "epic",
+    "suggestedCareerPrice": 4300,
+    "currency": "career_money",
+    "statBonuses": false
+  },
+  {
+    "id": "shoes:arctic-runner",
+    "slot": "shoes",
+    "assetId": "arctic-runner",
+    "label": "Arctic Runner",
+    "rarity": "epic",
+    "suggestedCareerPrice": 3000,
+    "currency": "career_money",
+    "statBonuses": false
+  },
+  {
+    "id": "shoes:copper-skate",
+    "slot": "shoes",
+    "assetId": "copper-skate",
+    "label": "Copper Skate",
+    "rarity": "rare",
+    "suggestedCareerPrice": 2500,
+    "currency": "career_money",
+    "statBonuses": false
+  },
+  {
+    "id": "shoes:checkmate-slip",
+    "slot": "shoes",
+    "assetId": "checkmate-slip",
+    "label": "Checkmate Slip",
+    "rarity": "rare",
+    "suggestedCareerPrice": 2300,
+    "currency": "career_money",
+    "statBonuses": false
+  },
+  {
+    "id": "shoes:gold-loafer",
+    "slot": "shoes",
+    "assetId": "gold-loafer",
+    "label": "Gold Loafer",
+    "rarity": "legendary",
+    "suggestedCareerPrice": 5200,
+    "currency": "career_money",
+    "statBonuses": false
+  },
+  {
+    "id": "shoes:chestnut-oxford",
+    "slot": "shoes",
+    "assetId": "chestnut-oxford",
+    "label": "Chestnut Oxford",
+    "rarity": "epic",
+    "suggestedCareerPrice": 3500,
+    "currency": "career_money",
+    "statBonuses": false
+  },
+  {
+    "id": "shoes:crimson-hightop",
+    "slot": "shoes",
+    "assetId": "crimson-hightop",
+    "label": "Crimson High",
+    "rarity": "epic",
+    "suggestedCareerPrice": 4200,
+    "currency": "career_money",
+    "statBonuses": false
+  },
+  {
+    "id": "shoes:aqua-knit",
+    "slot": "shoes",
+    "assetId": "aqua-knit",
+    "label": "Aqua Knit",
+    "rarity": "rare",
+    "suggestedCareerPrice": 2700,
+    "currency": "career_money",
+    "statBonuses": false
+  },
+  {
+    "id": "shoes:moonstone-max",
+    "slot": "shoes",
+    "assetId": "moonstone-max",
+    "label": "Moonstone Max",
+    "rarity": "legendary",
+    "suggestedCareerPrice": 5200,
+    "currency": "career_money",
+    "statBonuses": false
+  },
+  {
+    "id": "shoes:navy-canvas",
+    "slot": "shoes",
+    "assetId": "navy-canvas",
+    "label": "Navy Canvas",
+    "rarity": "rare",
+    "suggestedCareerPrice": 2300,
+    "currency": "career_money",
+    "statBonuses": false
+  }
+]

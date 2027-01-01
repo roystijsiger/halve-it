@@ -134,33 +134,69 @@ test('opponents have distinct valid scoring and double profiles at each tier', (
     }
 });
 
-test('representative bots produce averages in their indicative tour ranges', () => {
-    const ranges = [[25, 40], [40, 50], [50, 60], [60, 75], [75, 90], [90, 120]];
-    ranges.forEach(([minimum, maximum], tier) => {
-        let seed = 121;
-        const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
-        const config = career.opponentConfig(tier, 1);
-        let darts = 0;
-        let points = 0;
-        for (let leg = 0; leg < 300; leg++) {
-            let remaining = career.TIERS[tier].score;
-            let finished = false;
-            for (let turn = 0; turn < 1000; turn++) {
-                const visit = bots.visit(remaining, config, random);
-                darts += visit.darts.length;
-                if (visit.outcome !== 'bust') points += remaining - visit.remaining;
-                remaining = visit.remaining;
-                if (visit.outcome === 'checkout') {
-                    finished = true;
-                    break;
+test('career bots approach their targets in actual league and tournament matches', () => {
+    for (let tier = 0; tier < career.TIERS.length; tier++) {
+        const totals = Array.from({ length: 6 }, () => ({ points: 0, darts: 0, matches: 0 }));
+        for (let seed = 521; seed <= 640; seed++) {
+            let state = career.create('player', 'short', seed);
+            state.tier = tier;
+            for (let round = 0; round < 3; round++) state = complete(state, true);
+            const matches = [...state.league.flat(), ...state.tournament.rounds[0]];
+            for (const match of matches) {
+                if (match.home === career.HUMAN || match.away === career.HUMAN) continue;
+                for (const side of ['home', 'away']) {
+                    const index = career.opponent(match[side]).index;
+                    if (index >= totals.length) continue;
+                    const stats = match[`${side}Stats`];
+                    totals[index].points += stats.points;
+                    totals[index].darts += stats.darts;
+                    totals[index].matches++;
                 }
             }
-            assert.equal(finished, true);
         }
-        const average = points * 3 / darts;
-        assert.ok(average >= minimum && average <= maximum,
-            `${career.TIERS[tier].name}: ${average.toFixed(1)} outside ${minimum}–${maximum}`);
-    });
+        let scored = 0;
+        let darts = 0;
+        let expected = 0;
+        totals.forEach((stats, index) => {
+            const target = career.opponentConfig(tier, index).targetAverage;
+            const average = 3 * stats.points / stats.darts;
+            assert.ok(stats.matches >= 360);
+            assert.ok(Math.abs(average - target) < 3.5,
+                `${career.TIERS[tier].name}, speler ${index}: ${average.toFixed(1)} vs ${target}`);
+            scored += stats.points;
+            darts += stats.darts;
+            expected += target * stats.darts;
+        });
+        const average = 3 * scored / darts;
+        const target = expected / darts;
+        assert.ok(Math.abs(average - target) < 1.5,
+            `${career.TIERS[tier].name}: ${average.toFixed(1)} vs ${target.toFixed(1)}`);
+    }
+});
+
+test('a Pub League bot can still throw an occasional 180', () => {
+    const values = [0.5, 0, 0, 0];
+    const result = bots.visit(301, career.opponentConfig(0, 1), () => values.shift());
+    assert.equal(result.points, 180);
+});
+
+test('stronger career bots hit the aimed triple more and its neighbors less', () => {
+    function sample(tier) {
+        const config = career.opponentConfig(tier, 0);
+        let seed = 1234;
+        const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+        const counts = { target: 0, neighbors: 0 };
+        for (let visit = 0; visit < 10000; visit++) {
+            const label = bots.visit(301, config, random).darts[0].label;
+            if (label === 'T20') counts.target++;
+            if (['S1', 'S5', 'T1', 'T5'].includes(label)) counts.neighbors++;
+        }
+        return counts;
+    }
+    const pub = sample(0);
+    const world = sample(5);
+    assert.ok(world.target > pub.target);
+    assert.ok(world.neighbors < pub.neighbors);
 });
 
 test('career session reservation and crash recovery are atomic and profile-isolated', async () => {

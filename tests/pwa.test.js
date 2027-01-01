@@ -9,7 +9,7 @@ const root = path.join(__dirname, '..', 'www');
 function worker(fetch, cache) {
     const listeners = {};
     const caches = { open: async () => cache };
-    vm.runInNewContext(fs.readFileSync(path.join(root, 'service-worker.js'), 'utf8'), {
+    const context = {
         self: {
             location: { origin: 'https://example.test' },
             registration: { scope: 'https://example.test/app/' },
@@ -19,7 +19,9 @@ function worker(fetch, cache) {
         caches,
         fetch,
         console
-    });
+    };
+    context.importScripts = file => vm.runInNewContext(fs.readFileSync(path.join(root, file), 'utf8'), context);
+    vm.runInNewContext(fs.readFileSync(path.join(root, 'service-worker.js'), 'utf8'), context);
     return listeners;
 }
 
@@ -32,6 +34,29 @@ test('service worker precaches existing app shell files', async () => {
     for (const file of files) {
         assert.ok(fs.existsSync(path.join(root, file)), `${file} is missing`);
     }
+    const context = {};
+    vm.runInNewContext(fs.readFileSync(path.join(root, 'assets', 'avatar', 'catalog.js'), 'utf8'), context);
+    for (const option of context.DARTLAB_AVATAR_CATALOG.options.jersey.filter(item => item.asset)) {
+        assert.ok(files.includes(`assets/avatar/assets/jersey/${option.asset}.png`), `${option.asset} is not cached`);
+    }
+});
+
+test('service worker controls open pages after activating the offline cache', async () => {
+    let claimed = false;
+    const listeners = {};
+    const context = {
+        self: {
+            clients: { claim: async () => { claimed = true; } },
+            addEventListener: (name, callback) => { listeners[name] = callback; }
+        },
+        caches: { keys: async () => ['halfit-pwa-v39', 'halfit-pwa-v40'], delete: async () => true }
+    };
+    context.importScripts = file => vm.runInNewContext(fs.readFileSync(path.join(root, file), 'utf8'), context);
+    vm.runInNewContext(fs.readFileSync(path.join(root, 'service-worker.js'), 'utf8'), context);
+    let pending;
+    listeners.activate({ waitUntil: promise => { pending = promise; } });
+    await pending;
+    assert.equal(claimed, true);
 });
 
 test('service worker serves cached files offline and leaves other origins alone', async () => {

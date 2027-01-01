@@ -67,14 +67,19 @@
         const blend = key => lower[key] + (upper[key] - lower[key]) * factor;
         const style = STYLES[opponentIndex % STYLES.length];
         const extra = Math.max(0, skillTarget - upper.targetAverage) * 0.003;
+        const singleAccuracy = Math.max(0, blend('singleAccuracy') - 0.02);
+        // Attacking finish routes need more scoring power to reach the same match average.
+        const scoringBoost = style.strategy === 'scoring' ? Math.max(0, target - 75) * 0.003 : 0;
         const config = {
             label: NAMES[opponentIndex], targetAverage: target,
-            tripleAccuracy: Math.min(0.48, blend('tripleAccuracy') + extra),
-            singleAccuracy: blend('singleAccuracy'),
+            tripleAccuracy: Math.min(1 - singleAccuracy,
+                Math.max(0, Math.min(0.48, blend('tripleAccuracy') + extra) - 0.06 + scoringBoost)),
+            singleAccuracy,
             doubleAccuracy: Math.max(0.03, Math.min(0.65,
                 blend('doubleAccuracy') + ((opponentIndex * 11) % 15 - 7) * 0.003)),
             consistency: blend('consistency'),
             variance: style.variance,
+            throwModel: 'adjacent-triples-v1',
             preferredDoubles: [style.double],
             checkoutStrategy: style.strategy
         };

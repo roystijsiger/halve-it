@@ -1,0 +1,126 @@
+{
+  "trousers": [
+    {
+      "id": "olive-cargo",
+      "label": "Olive Cargo",
+      "color": "#626b4b"
+    },
+    {
+      "id": "black-techwear",
+      "label": "Black Techwear",
+      "color": "#202633"
+    },
+    {
+      "id": "indigo-denim",
+      "label": "Indigo Denim",
+      "color": "#284969"
+    },
+    {
+      "id": "washed-denim",
+      "label": "Washed Black Denim",
+      "color": "#41434a"
+    },
+    {
+      "id": "sand-utility",
+      "label": "Sand Utility",
+      "color": "#b4a58c"
+    },
+    {
+      "id": "carbon-jogger",
+      "label": "Carbon Jogger",
+      "color": "#313841"
+    },
+    {
+      "id": "violet-track",
+      "label": "Violet Track",
+      "color": "#322641"
+    },
+    {
+      "id": "neon-racer",
+      "label": "Neon Racer",
+      "color": "#1c252e"
+    },
+    {
+      "id": "chalk-tailored",
+      "label": "Chalk Tailored",
+      "color": "#d4d4cd"
+    },
+    {
+      "id": "heritage-check",
+      "label": "Heritage Check",
+      "color": "#424a53"
+    },
+    {
+      "id": "royal-tux",
+      "label": "Royal Tux",
+      "color": "#172235"
+    },
+    {
+      "id": "crimson-track",
+      "label": "Crimson Track",
+      "color": "#712a40"
+    }
+  ],
+  "shoes": [
+    {
+      "id": "retro-court",
+      "label": "Retro Court",
+      "color": "#e2ded1"
+    },
+    {
+      "id": "shadow-hightop",
+      "label": "Shadow High",
+      "color": "#222833"
+    },
+    {
+      "id": "volt-chunky",
+      "label": "Volt Chunky",
+      "color": "#222930"
+    },
+    {
+      "id": "arctic-runner",
+      "label": "Arctic Runner",
+      "color": "#dce9ec"
+    },
+    {
+      "id": "copper-skate",
+      "label": "Copper Skate",
+      "color": "#ad7250"
+    },
+    {
+      "id": "checkmate-slip",
+      "label": "Checkmate Slip",
+      "color": "#dfdfd5"
+    },
+    {
+      "id": "gold-loafer",
+      "label": "Gold Loafer",
+      "color": "#19212a"
+    },
+    {
+      "id": "chestnut-oxford",
+      "label": "Chestnut Oxford",
+      "color": "#6b3f2d"
+    },
+    {
+      "id": "crimson-hightop",
+      "label": "Crimson High",
+      "color": "#a62e44"
+    },
+    {
+      "id": "aqua-knit",
+      "label": "Aqua Knit",
+      "color": "#286d6b"
+    },
+    {
+      "id": "moonstone-max",
+      "label": "Moonstone Max",
+      "color": "#a5a9bd"
+    },
+    {
+      "id": "navy-canvas",
+      "label": "Navy Canvas",
+      "color": "#273e59"
+    }
+  ]
+}

@@ -1,0 +1,64 @@
+{
+  "jersey": [
+    {
+      "id": "dart-bullseye",
+      "label": "Bullseye Classic",
+      "color": "#1d2631"
+    },
+    {
+      "id": "dart-180-club",
+      "label": "180 Club",
+      "color": "#23202b"
+    },
+    {
+      "id": "dart-501-club",
+      "label": "501 Club",
+      "color": "#e6e3d6"
+    },
+    {
+      "id": "dart-triple-twenty",
+      "label": "Triple Twenty",
+      "color": "#152922"
+    },
+    {
+      "id": "dart-big-fish",
+      "label": "Big Fish 170",
+      "color": "#152f43"
+    },
+    {
+      "id": "dart-nine-darter",
+      "label": "Nine Darter",
+      "color": "#211d2b"
+    },
+    {
+      "id": "dart-double-out",
+      "label": "Double Out",
+      "color": "#263445"
+    },
+    {
+      "id": "dart-game-shot",
+      "label": "Game Shot",
+      "color": "#341c2c"
+    },
+    {
+      "id": "dart-flight-school",
+      "label": "Flight School",
+      "color": "#192633"
+    },
+    {
+      "id": "dart-oche-club",
+      "label": "Oche Club",
+      "color": "#354c46"
+    },
+    {
+      "id": "dart-robin-hood",
+      "label": "Robin Hood",
+      "color": "#1c2431"
+    },
+    {
+      "id": "dart-shanghai",
+      "label": "Shanghai",
+      "color": "#252b3b"
+    }
+  ]
+}

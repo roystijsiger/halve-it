@@ -1,0 +1,52 @@
+{
+  "hairStyle": [
+    {
+      "id": "loose-curls",
+      "label": "Loose curls"
+    },
+    {
+      "id": "curly-fringe",
+      "label": "Curly fringe"
+    },
+    {
+      "id": "side-fringe",
+      "label": "Side-swept fringe"
+    },
+    {
+      "id": "curtains",
+      "label": "Curtains"
+    },
+    {
+      "id": "medium-waves",
+      "label": "Medium waves"
+    },
+    {
+      "id": "spiky",
+      "label": "Textured spikes"
+    },
+    {
+      "id": "fauxhawk",
+      "label": "Faux hawk"
+    },
+    {
+      "id": "afro",
+      "label": "Rounded afro"
+    },
+    {
+      "id": "twists",
+      "label": "Short twists"
+    },
+    {
+      "id": "manbun",
+      "label": "Man bun"
+    },
+    {
+      "id": "mullet",
+      "label": "Modern mullet"
+    },
+    {
+      "id": "undercut",
+      "label": "Side-part undercut"
+    }
+  ]
+}

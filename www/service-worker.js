@@ -1,4 +1,16 @@
-const CACHE_NAME = 'halfit-pwa-v34';
+importScripts('assets/avatar/catalog.js');
+
+const CACHE_NAME = 'halfit-pwa-v45';
+const AVATAR_ASSETS = [...new Set(DARTLAB_AVATAR_CATALOG.layers.flatMap(layer => {
+    const slots = [...layer.path.matchAll(/\{(\w+)\}/g)].map(match => match[1]);
+    let paths = [layer.path];
+    slots.forEach(slot => {
+        paths = paths.flatMap(path => DARTLAB_AVATAR_CATALOG.options[slot]
+            .filter(option => !layer.omitWhen || layer.omitWhen[slot] !== option.id)
+            .map(option => path.replace(`{${slot}}`, option.asset || option.id)));
+    });
+    return paths.map(path => `assets/avatar/${path}`);
+}))];
 const APP_SHELL = [
     './',
     'index.html',
@@ -29,6 +41,8 @@ const APP_SHELL = [
     'js/coach.js',
     'js/coach-ui.js',
     'js/career.js',
+    'assets/avatar/catalog.js',
+    'js/avatar.js',
     'js/career-ui.js',
     'js/x01.js',
     'js/survival.js',
@@ -42,7 +56,8 @@ const APP_SHELL = [
     'js/pro-practice.js',
     'js/app.js',
     'js/game-catalog.js',
-    'js/pwa.js'
+    'js/pwa.js',
+    ...AVATAR_ASSETS
 ];
 
 self.addEventListener('install', event => {
@@ -53,7 +68,7 @@ self.addEventListener('activate', event => {
     event.waitUntil(caches.keys().then(keys => Promise.all(
         keys.filter(key => key.startsWith('halfit-pwa-') && key !== CACHE_NAME)
             .map(key => caches.delete(key))
-    )));
+    )).then(() => self.clients.claim()));
 });
 
 self.addEventListener('fetch', event => {

@@ -1,0 +1,7 @@
+24 new production PNGs verified: 12 trousers, 12 shoe pairs.
+All 24 use RGBA / 512 × 768 with transparent and opaque pixels.
+The expected waist and trouser bottom alignment is preserved; different trouser widths and shoe heights are intentional.
+All 324 combinations of 18 old/new pants and 18 old/new shoe pairs have opaque alpha overlap at both ankles, confirming contact in the layered frontal pose.
+All new catalog IDs and filenames are unique and have matching asset paths, with no conflict against starter or premium options.
+The previews were composed from actual production PNGs and inspected. Rendering is frontal only; lower-body assets are not animated.
+No live DartLab app or Career Shop integration was tested. Prices are illustrative.
